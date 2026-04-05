@@ -1,0 +1,31 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Development/temp files
+extract_docx.py
+prd.txt
+prd_utf8.txt
+test_algorithms.js
+test_out.txt
+err.txt
+Frontenddefine
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor directories
+.vscode/
+.idea/
+*.suo
+*.user
+
+# Node (in case ever added)
+node_modules/
+npm-debug.log*
+
+# Logs
+*.log

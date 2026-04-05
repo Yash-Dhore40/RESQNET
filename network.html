@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RESQNET — Relief Network Planner</title>
+<meta name="description" content="Prim's and Kruskal's MST algorithms to build minimum cost relief camp network.">
+<link rel="stylesheet" href="css/main.css">
+<link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<div class="module-loader" id="loader"><div class="loader-grid"></div><div class="loader-text">INITIALIZING NETWORK MODULE</div><div class="loader-bar"><div class="loader-bar-fill"></div></div></div>
+
+<nav class="nav-bar">
+  <a href="index.html" class="nav-logo"><div class="nav-logo-icon"><svg width="28" height="28" viewBox="0 0 28 28" fill="none"><rect x="1" y="1" width="26" height="26" rx="4" stroke="#1A2E4A" stroke-width="1.5"/><path d="M14 4 L24 10 L24 18 L14 24 L4 18 L4 10 Z" fill="none" stroke="#00D4FF" stroke-width="1.5"/><circle cx="14" cy="14" r="3" fill="#00D4FF"/></svg><div class="pulse-dot"></div></div><div><div class="nav-logo-text">RESQNET</div><div class="nav-logo-sub">Command Center</div></div></a>
+  <div class="nav-tabs">
+    <a href="index.html" class="nav-tab">Dashboard</a><a href="map.html" class="nav-tab">Map &amp; Nav</a><a href="network.html" class="nav-tab active">Network</a><a href="supply.html" class="nav-tab">Supply Kit</a><a href="route.html" class="nav-tab">Route Optimizer</a><a href="patients.html" class="nav-tab">Patient Records</a><a href="scheduler.html" class="nav-tab">OT Scheduler</a>
+  </div>
+  <div class="nav-badge alert-active"><div class="badge-dot"></div>DISASTER ACTIVE</div>
+</nav>
+
+<div class="page-wrap">
+  <!-- LEFT -->
+  <aside class="panel-left fade-in fade-in-2">
+    <div class="panel-section">
+      <div class="panel-title">Algorithms</div>
+      <div style="margin-bottom:8px; font-size:11px; color:var(--text-muted);">Both run on the same graph simultaneously for comparison.</div>
+      <div class="d-flex gap-8">
+        <button class="btn btn-primary" id="runBothBtn" onclick="runBoth()" style="flex:1; font-size:12px;">Run Both MSTs</button>
+        <button class="btn btn-ghost" onclick="resetBoth()" style="font-size:12px;">↺</button>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">MST Results</div>
+      <div class="mst-result-panel" id="primResult">
+        <div class="label-tag">Prim's Algorithm</div>
+        <div class="mst-cost-display" id="primCost">—</div>
+        <div style="font-size:11px; color:var(--text-muted); margin-top:4px;" id="primEdges">Not run yet</div>
+      </div>
+      <div class="mst-result-panel" style="margin-top:8px;" id="kruskalResult">
+        <div class="label-tag" style="color:var(--amber);">Kruskal's Algorithm</div>
+        <div class="mst-cost-display" style="color:var(--amber);" id="kruskalCost">—</div>
+        <div style="font-size:11px; color:var(--text-muted); margin-top:4px;" id="kruskalEdges">Not run yet</div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Union-Find State (Kruskal)</div>
+      <div id="ufDisplay" style="font-family:var(--font-mono); font-size:10px; color:var(--text-muted); background:var(--bg-base); border:1px solid var(--border); border-radius:4px; padding:10px;">
+        Awaiting Kruskal run…
+      </div>
+    </div>
+
+    <div class="panel-section" style="flex:1;">
+      <div class="panel-title">Legend</div>
+      <div class="legend" style="flex-direction:column; gap:10px;">
+        <div class="legend-item"><div style="width:30px; height:3px; background:var(--cyan); box-shadow:0 0 6px var(--cyan);"></div>Prim's MST</div>
+        <div class="legend-item"><div style="width:30px; height:3px; background:var(--amber); box-shadow:0 0 6px var(--amber);"></div>Kruskal's MST</div>
+        <div class="legend-item"><div style="width:30px; height:1.5px; background:var(--border);"></div>Non-MST edge</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER: Split Canvas -->
+  <main class="panel-center fade-in fade-in-3">
+    <div class="canvas-title-bar">
+      <div><span class="label-tag">Module 2</span><h2>Relief Network Planner</h2></div>
+      <div class="d-flex gap-8">
+        <span class="status-pill idle" id="netStatus">IDLE</span>
+      </div>
+    </div>
+
+    <div class="split-canvas" style="flex:1;">
+      <div class="split-panel">
+        <div class="split-panel-label">PRIM'S MST — O(E log V)</div>
+        <canvas id="primCanvas"></canvas>
+        <div class="scan-line" id="scanLinePrim"></div>
+      </div>
+      <div class="split-panel">
+        <div class="split-panel-label" style="color:var(--amber);">KRUSKAL'S MST — O(E log E)</div>
+        <canvas id="kruskalCanvas"></canvas>
+        <div class="scan-line" id="scanLineKruskal"></div>
+      </div>
+    </div>
+
+    <div class="algo-controls">
+      <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+      <button class="btn-icon" onclick="stepFwd()">▶</button>
+      <input type="range" class="speed-slider" id="speedSlider" min="100" max="2000" value="800" oninput="updateSpeed(this.value)">
+      <span class="speed-label" id="speedLabel">800ms</span>
+      <button class="btn-icon" onclick="resetBoth()">↺</button>
+    </div>
+  </main>
+
+  <!-- RIGHT -->
+  <aside class="panel-right fade-in fade-in-4">
+    <div class="panel-section">
+      <div class="panel-title">Complexity</div>
+      <div class="complexity-badge">
+        <div class="complexity-row"><span class="complexity-key">Prim Time</span><span class="complexity-val">O(E log V)</span></div>
+        <div class="complexity-row"><span class="complexity-key">Kruskal</span><span class="complexity-val">O(E log E)</span></div>
+        <div class="complexity-row"><span class="complexity-key">Steps</span><span class="step-counter" id="stepCounter">00000</span></div>
+      </div>
+    </div>
+    <div class="panel-section" style="flex:1; display:flex; flex-direction:column;">
+      <div class="panel-title">Step Log</div>
+      <div class="step-terminal" id="stepLog"></div>
+    </div>
+    <div class="panel-section">
+      <div class="panel-title">Graph Info</div>
+      <div class="info-pair"><span class="info-key">Vertices (V)</span><span class="info-val mono">9</span></div>
+      <div class="info-pair"><span class="info-key">MST Edges</span><span class="info-val mono" id="mstEdgeCount">—</span></div>
+      <div class="info-pair"><span class="info-key">Min Cost</span><span class="info-val mono text-green" id="minCostDisplay">—</span></div>
+    </div>
+  </aside>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/algorithms/prim.js"></script>
+<script src="js/algorithms/kruskal.js"></script>
+<script>
+window.addEventListener('load', () => {
+  document.getElementById('loader').classList.add('hidden');
+  setTimeout(() => document.getElementById('loader').remove(), 600);
+  initCanvases();
+});
+
+const graph = RESQNET_DATA.cityGraph;
+const allNodes = [...RESQNET_DATA.hospitals, ...RESQNET_DATA.reliefCamps];
+
+let primCanvas    = document.getElementById('primCanvas');
+let kruskalCanvas = document.getElementById('kruskalCanvas');
+let primCtx    = primCanvas.getContext('2d');
+let kruskalCtx = kruskalCanvas.getContext('2d');
+let W1, H1;
+
+let nodePos = {};
+function computePos(W, H) {
+  allNodes.forEach(n => {
+    nodePos[n.id] = { x: (n.lng/100)*(W*0.85)+W*0.075, y: (n.lat/100)*(H*0.85)+H*0.075, ...n };
+  });
+}
+
+function initCanvases() {
+  const p = primCanvas.parentElement;
+  W1 = p.clientWidth; H1 = p.clientHeight;
+  primCanvas.width = W1; primCanvas.height = H1;
+  kruskalCanvas.width = W1; kruskalCanvas.height = H1;
+  computePos(W1, H1);
+  drawBase(primCtx, {}, 'prim');
+  drawBase(kruskalCtx, {}, 'kruskal');
+}
+window.addEventListener('resize', initCanvases);
+
+function drawBase(c, state, type) {
+  c.clearRect(0, 0, W1, H1);
+  const mstEdges = new Set(state.mstEdges || []);
+  const actEdges = new Set(state.activeEdges || []);
+  const primColor   = '#00D4FF';
+  const kruskalColor= '#FFB800';
+  const edgeColor   = type === 'prim' ? primColor : kruskalColor;
+
+  const drawn = new Set();
+  Object.entries(graph).forEach(([u, edges]) => {
+    edges.forEach(({ to, weight }) => {
+      const k = [u,to].sort().join('-');
+      if (drawn.has(k)) return;
+      drawn.add(k);
+      if (!nodePos[u] || !nodePos[to]) return;
+      const isMST  = mstEdges.has(k) || mstEdges.has(`${u}-${to}`) || mstEdges.has(`${to}-${u}`);
+      const isAct  = actEdges.has(`${u}-${to}`) || actEdges.has(`${to}-${u}`);
+
+      c.save();
+      if (isMST) {
+        c.strokeStyle = edgeColor; c.lineWidth = 3;
+        c.shadowColor = edgeColor; c.shadowBlur = 10;
+      } else if (isAct) {
+        c.strokeStyle = '#FFFFFF'; c.lineWidth = 2;
+        c.shadowColor = '#FFFFFF'; c.shadowBlur = 8;
+        c.setLineDash([6, 4]);
+      } else {
+        c.strokeStyle = '#1A2E4A'; c.lineWidth = 1.5;
+      }
+      c.beginPath();
+      c.moveTo(nodePos[u].x, nodePos[u].y);
+      c.lineTo(nodePos[to].x, nodePos[to].y);
+      c.stroke(); c.restore();
+
+      const mx=(nodePos[u].x+nodePos[to].x)/2, my=(nodePos[u].y+nodePos[to].y)/2;
+      c.fillStyle='#2A4A66'; c.font='10px JetBrains Mono,monospace'; c.fillText(weight, mx, my-5);
+    });
+  });
+
+  allNodes.forEach(n => {
+    const p = nodePos[n.id];
+    const isH = n.id.startsWith('H');
+    const active = new Set(state.activeNodes || []);
+    const visited = new Set(state.visitedNodes || []);
+    let color = isH ? '#1A4A8A' : '#6B4500';
+    if (active.has(n.id))  color = edgeColor;
+    else if (visited.has(n.id)) color = isH ? '#0066AA' : '#AA8800';
+
+    c.save();
+    if (active.has(n.id)) { c.shadowColor = edgeColor; c.shadowBlur = 14; }
+    const r = isH ? 16 : 13;
+    if (isH) {
+      c.fillStyle = color; c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI*2); c.fill();
+      c.strokeStyle = active.has(n.id) ? edgeColor : '#AACCFF'; c.lineWidth=2; c.stroke();
+      c.strokeStyle='#fff'; c.lineWidth=2; c.beginPath();
+      c.moveTo(p.x-5,p.y); c.lineTo(p.x+5,p.y); c.moveTo(p.x,p.y-5); c.lineTo(p.x,p.y+5); c.stroke();
+    } else {
+      c.fillStyle = color; c.beginPath();
+      c.moveTo(p.x,p.y-r); c.lineTo(p.x+r,p.y); c.lineTo(p.x,p.y+r); c.lineTo(p.x-r,p.y); c.closePath(); c.fill();
+      c.strokeStyle = active.has(n.id) ? edgeColor : '#FFB800'; c.lineWidth=1.5; c.stroke();
+    }
+    c.restore();
+    c.fillStyle='#E8F4FF'; c.font='bold 10px Space Grotesk,sans-serif'; c.textAlign='center';
+    c.fillText(n.id, p.x, p.y+r+13); c.textAlign='left';
+  });
+}
+
+// Algorithm state
+let primGen=null, kruskalGen=null;
+let primState={}, kruskalState={};
+let stepCount=0, isPlaying=false, speed=800, intervalId=null;
+let primDone=false, kruskalDone=false;
+
+function resetBoth() {
+  pause();
+  primGen    = runPrim(graph, 'H5');
+  kruskalGen = runKruskal(graph);
+  primState = {}; kruskalState = {};
+  stepCount = 0; primDone = false; kruskalDone = false;
+  document.getElementById('stepCounter').textContent = '00000';
+  document.getElementById('stepLog').innerHTML = '';
+  document.getElementById('primCost').textContent = '—';
+  document.getElementById('kruskalCost').textContent = '—';
+  document.getElementById('primEdges').textContent = 'Not run yet';
+  document.getElementById('kruskalEdges').textContent = 'Not run yet';
+  document.getElementById('ufDisplay').textContent = 'Awaiting Kruskal run…';
+  document.getElementById('minCostDisplay').textContent = '—';
+  document.getElementById('mstEdgeCount').textContent = '—';
+  setStatus('idle','IDLE');
+  drawBase(primCtx, {}, 'prim');
+  drawBase(kruskalCtx, {}, 'kruskal');
+}
+
+function stepFwd() {
+  if (!primGen) resetBoth();
+  let advanced = false;
+
+  if (!primDone) {
+    const { value, done } = primGen.next();
+    if (done) { primDone = true; }
+    else if (value) {
+      primState = value; advanced = true;
+      drawBase(primCtx, primState, 'prim');
+      logStep(primState.step, 'active');
+      if (primState.finalMST) {
+        const cost = primState.finalMST.reduce((s,e)=>s+e.weight,0);
+        document.getElementById('primCost').textContent = cost + ' km';
+        document.getElementById('primEdges').textContent = primState.finalMST.length + ' edges in MST';
+        document.getElementById('minCostDisplay').textContent = cost;
+        document.getElementById('mstEdgeCount').textContent = primState.finalMST.length;
+      }
+    }
+  }
+
+  if (!kruskalDone) {
+    const { value, done } = kruskalGen.next();
+    if (done) { kruskalDone = true; }
+    else if (value) {
+      kruskalState = value; advanced = true;
+      drawBase(kruskalCtx, kruskalState, 'kruskal');
+      logStep(kruskalState.step, 'warn');
+      if (kruskalState.finalMST) {
+        const cost = kruskalState.finalMST.reduce((s,e)=>s+e.weight,0);
+        document.getElementById('kruskalCost').textContent = cost + ' km';
+        document.getElementById('kruskalEdges').textContent = kruskalState.finalMST.length + ' edges in MST';
+        // Show UF state
+        document.getElementById('ufDisplay').textContent = 'MST Complete. All nodes united.';
+      }
+    }
+  }
+
+  if (advanced) {
+    stepCount++;
+    document.getElementById('stepCounter').textContent = String(stepCount).padStart(5,'0');
+  }
+
+  if (primDone && kruskalDone) {
+    pause(); setStatus('done','DONE ✓');
+  }
+}
+
+function runBoth() { resetBoth(); play(); }
+
+function togglePlay() { isPlaying ? pause() : play(); }
+function play() {
+  if (!primGen) resetBoth();
+  isPlaying = true;
+  document.getElementById('playBtn').textContent = '⏸';
+  document.getElementById('playBtn').classList.add('playing');
+  setStatus('running','RUNNING');
+  triggerScan('scanLinePrim'); triggerScan('scanLineKruskal');
+  intervalId = setInterval(stepFwd, speed);
+}
+function pause() {
+  isPlaying = false; clearInterval(intervalId);
+  document.getElementById('playBtn').textContent = '▶';
+  document.getElementById('playBtn').classList.remove('playing');
+}
+function triggerScan(id) {
+  const sl = document.getElementById(id);
+  sl.classList.remove('scanning'); void sl.offsetWidth; sl.classList.add('scanning');
+}
+function updateSpeed(v) { speed=parseInt(v); document.getElementById('speedLabel').textContent=v+'ms'; if(isPlaying){pause();play();} }
+function setStatus(t,tx) {
+  const el = document.getElementById('netStatus'); el.className=`status-pill ${t}`;
+  el.innerHTML=`<svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="currentColor"/></svg> ${tx}`;
+}
+function logStep(msg, type='info') {
+  const log = document.getElementById('stepLog');
+  const line = document.createElement('div');
+  line.className=`log-line log-${type}`; line.textContent='→ '+msg;
+  log.appendChild(line); log.scrollTop=log.scrollHeight;
+}
+resetBoth();
+document.addEventListener('keydown', e => {
+  if(e.key===' '){e.preventDefault();togglePlay();}
+  if(e.altKey){const m={'1':'map.html','2':'network.html','3':'supply.html','4':'route.html','5':'patients.html','6':'scheduler.html','0':'index.html'};if(m[e.key]){e.preventDefault();window.location.href=m[e.key];}}
+});
+</script>
+</body>
+</html>

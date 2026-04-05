@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RESQNET — Crisis Command Center</title>
+<meta name="description" content="RESQNET: Rapid Emergency & Situation Management Network. A real-time disaster response command platform powered by classical algorithms.">
+<link rel="stylesheet" href="css/main.css">
+<link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+
+<!-- Loading Screen -->
+<div class="module-loader" id="loader">
+  <div class="loader-grid"></div>
+  <div class="loader-text" id="loaderText">INITIALIZING RESQNET</div>
+  <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+</div>
+
+<!-- Navigation -->
+<nav class="nav-bar fade-in fade-in-1">
+  <a href="index.html" class="nav-logo">
+    <div class="nav-logo-icon">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+        <rect x="1" y="1" width="26" height="26" rx="4" stroke="#1A2E4A" stroke-width="1.5"/>
+        <path d="M14 4 L24 10 L24 18 L14 24 L4 18 L4 10 Z" fill="none" stroke="#00D4FF" stroke-width="1.5"/>
+        <circle cx="14" cy="14" r="3" fill="#00D4FF"/>
+      </svg>
+      <div class="pulse-dot"></div>
+    </div>
+    <div>
+      <div class="nav-logo-text">RESQNET</div>
+      <div class="nav-logo-sub">Command Center</div>
+    </div>
+  </a>
+  <div class="nav-tabs">
+    <a href="index.html"     class="nav-tab active"  accesskey="0">Dashboard</a>
+    <a href="map.html"       class="nav-tab"         accesskey="1">Map &amp; Nav</a>
+    <a href="network.html"   class="nav-tab"         accesskey="2">Network</a>
+    <a href="supply.html"    class="nav-tab"         accesskey="3">Supply Kit</a>
+    <a href="route.html"     class="nav-tab"         accesskey="4">Route Optimizer</a>
+    <a href="patients.html"  class="nav-tab"         accesskey="5">Patient Records</a>
+    <a href="scheduler.html" class="nav-tab"         accesskey="6">OT Scheduler</a>
+  </div>
+  <div class="nav-badge alert-active" id="navBadge">
+    <div class="badge-dot"></div>
+    DISASTER ACTIVE
+  </div>
+</nav>
+
+<!-- Dashboard Layout: full-height, 3-col -->
+<div style="display:grid; grid-template-columns:280px 1fr 260px; min-height:100vh; padding-top:56px;">
+
+  <!-- LEFT: Alert Feed -->
+  <aside style="background:var(--bg-surface); border-right:1px solid var(--border); display:flex; flex-direction:column; overflow-y:auto;" class="fade-in fade-in-2">
+    <!-- Stat counters -->
+    <div class="stat-grid">
+      <div class="stat-card" id="stat-hospitals" onmousemove="tiltCard(this, event)" onmouseleave="resetCard(this)">
+        <div class="stat-card-val" id="ctr-hospitals">0</div>
+        <div class="stat-card-label">Hospitals</div>
+      </div>
+      <div class="stat-card" id="stat-camps" onmousemove="tiltCard(this, event)" onmouseleave="resetCard(this)">
+        <div class="stat-card-val" id="ctr-camps">0</div>
+        <div class="stat-card-label">Camps Online</div>
+      </div>
+      <div class="stat-card" id="stat-patients" onmousemove="tiltCard(this, event)" onmouseleave="resetCard(this)">
+        <div class="stat-card-val" id="ctr-patients">0</div>
+        <div class="stat-card-label">Patients</div>
+      </div>
+      <div class="stat-card" id="stat-kits" onmousemove="tiltCard(this, event)" onmouseleave="resetCard(this)">
+        <div class="stat-card-val" id="ctr-kits">0</div>
+        <div class="stat-card-label">Kits Packed</div>
+      </div>
+    </div>
+
+    <div class="panel-section" style="flex:1;">
+      <div class="panel-title">Active Alerts</div>
+      <div class="alert-list">
+        <div class="alert-item critical">
+          <div class="alert-dot"></div>
+          <div>
+            <div class="alert-title">Flood Zone Delta — Critical</div>
+            <div class="alert-desc">847 displaced · Node C2 cut off</div>
+          </div>
+        </div>
+        <div class="alert-item critical">
+          <div class="alert-dot"></div>
+          <div>
+            <div class="alert-title">Hospital Capacity: H2 Overloaded</div>
+            <div class="alert-desc">190/200 beds · Diverting to H3</div>
+          </div>
+        </div>
+        <div class="alert-item critical">
+          <div class="alert-dot"></div>
+          <div>
+            <div class="alert-title">Supply Route Blocked — Road H1→C1</div>
+            <div class="alert-desc">Rerouting via H5→H2</div>
+          </div>
+        </div>
+        <div class="alert-item">
+          <div class="alert-dot" style="background:var(--amber); animation:none;"></div>
+          <div>
+            <div class="alert-title" style="color:var(--amber)">Power Outage — Camp Alpha</div>
+            <div class="alert-desc">Generator deployed · 2h ETA</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="padding:16px; border-top:1px solid var(--border);">
+      <button class="simulate-btn" id="simBtn" onclick="startSimulation()">
+        ⚡ SIMULATE DISASTER
+      </button>
+    </div>
+  </aside>
+
+  <!-- CENTER: 3D City Map -->
+  <main style="background:var(--bg-base); position:relative; overflow:hidden; display:flex; flex-direction:column;" class="fade-in fade-in-3">
+    <div class="canvas-title-bar">
+      <div>
+        <span class="label-tag">City of Kalam</span>
+        <h2>Disaster Operations Map</h2>
+      </div>
+      <div class="d-flex gap-8">
+        <span class="status-pill running" id="mapStatus">
+          <svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="currentColor"/></svg>
+          LIVE
+        </span>
+        <button class="btn btn-ghost" id="toggleCameraBtn" onclick="toggleCameraRotation()" style="font-size:11px; padding:6px 12px;">AUTO-ROTATE</button>
+      </div>
+    </div>
+    <!-- Three.js canvas fills this -->
+    <div id="three-container" style="flex:1; position:relative;">
+      <canvas id="three-canvas"></canvas>
+      <div class="scan-line" id="scanLine"></div>
+      <!-- Tooltip -->
+      <div class="node-tooltip" id="nodeTooltip">
+        <div class="node-tooltip-name" id="tooltipName">—</div>
+        <div class="node-tooltip-type" id="tooltipType">—</div>
+        <div class="node-tooltip-status" id="tooltipStatus">—</div>
+      </div>
+    </div>
+    <!-- Legend -->
+    <div style="padding:10px 20px; border-top:1px solid var(--border); background:var(--bg-surface);">
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#fff; box-shadow:0 0 6px #fff;"></div>Hospital</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--amber); box-shadow:0 0 6px var(--amber);"></div>Relief Camp</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--red); box-shadow:0 0 6px var(--red); border-radius:2px; transform:rotate(45deg);"></div>Disaster Zone</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--cyan); box-shadow:0 0 6px var(--cyan);"></div>Active Path</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- RIGHT: Module Cards -->
+  <aside style="background:var(--bg-surface); border-left:1px solid var(--border); display:flex; flex-direction:column; overflow-y:auto;" class="fade-in fade-in-4">
+    <div class="panel-section">
+      <div class="panel-title">Mission Modules</div>
+      <div class="module-grid">
+        <a href="map.html" class="module-card-sm" onmousemove="tiltCard(this, event)" onmouseleave="resetCard(this)">
+          <div class="module-icon">🗺</div>
+          <div>
+            <div class="module-card-name">Map &amp; Navigation</div>
+            <div class="module-card-algo">BFS / DFS</div>
+          </div>
+          <span class="badge badge-cyan module-card-status">GO</span>
+        </a>
+        <a href="network.html" class="module-card-sm" onmousemove="tiltCard(this, event)" onmouseleave="resetCard(this)">
+          <div class="module-icon">🌐</div>
+          <div>
+            <div class="module-card-name">Relief Network</div>
+            <div class="module-card-algo">Prim / Kruskal MST</div>
+          </div>
+          <span class="badge badge-cyan module-card-status">GO</span>
+        </a>
+        <a href="supply.html" class="module-card-sm" onmousemove="tiltCard(this, event)" onmouseleave="resetCard(this)">
+          <div class="module-icon">📦</div>
+          <div>
+            <div class="module-card-name">Supply Kit</div>
+            <div class="module-card-algo">Greedy Knapsack</div>
+          </div>
+          <span class="badge badge-cyan module-card-status">GO</span>
+        </a>
+        <a href="route.html" class="module-card-sm" onmousemove="tiltCard(this, event)" onmouseleave="resetCard(this)">
+          <div class="module-icon">🚑</div>
+          <div>
+            <div class="module-card-name">Ambulance Route</div>
+            <div class="module-card-algo">TSP Heuristic</div>
+          </div>
+          <span class="badge badge-cyan module-card-status">GO</span>
+        </a>
+        <a href="patients.html" class="module-card-sm" onmousemove="tiltCard(this, event)" onmouseleave="resetCard(this)">
+          <div class="module-icon">🏥</div>
+          <div>
+            <div class="module-card-name">Patient Records</div>
+            <div class="module-card-algo">LCS + KMP</div>
+          </div>
+          <span class="badge badge-cyan module-card-status">GO</span>
+        </a>
+        <a href="scheduler.html" class="module-card-sm" onmousemove="tiltCard(this, event)" onmouseleave="resetCard(this)">
+          <div class="module-icon">🔬</div>
+          <div>
+            <div class="module-card-name">OT Scheduler</div>
+            <div class="module-card-algo">N-Queens Backtrack</div>
+          </div>
+          <span class="badge badge-cyan module-card-status">GO</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Live operations log -->
+    <div class="panel-section" style="flex:1; display:flex; flex-direction:column;">
+      <div class="panel-title">Operations Log</div>
+      <div class="step-terminal" id="opsLog" style="min-height:0;">
+        <div class="log-line log-info">→ System initialized</div>
+        <div class="log-line log-warn">→ Flood alert: Zone Delta</div>
+        <div class="log-line log-error">→ Hospital H2 at 95% capacity</div>
+        <div class="log-line log-active">→ BFS routing initiated from C1</div>
+        <div class="log-line log-success">✓ Nearest hospital: H1 (5 hops)</div>
+      </div>
+    </div>
+
+    <!-- DAA info panel -->
+    <div class="panel-section">
+      <div class="panel-title">Algorithm Coverage</div>
+      <div>
+        <div class="info-pair"><span class="info-key">Graph Traversal</span><span class="info-val badge badge-green">BFS · DFS</span></div>
+        <div class="info-pair"><span class="info-key">Minimum Spanning Tree</span><span class="info-val badge badge-green">Prim · Kruskal</span></div>
+        <div class="info-pair"><span class="info-key">Greedy</span><span class="info-val badge badge-green">Knapsack</span></div>
+        <div class="info-pair"><span class="info-key">NP-Hard</span><span class="info-val badge badge-amber">TSP</span></div>
+        <div class="info-pair"><span class="info-key">Dynamic Programming</span><span class="info-val badge badge-green">LCS · KMP</span></div>
+        <div class="info-pair"><span class="info-key">Backtracking</span><span class="info-val badge badge-green">N-Queens</span></div>
+      </div>
+    </div>
+  </aside>
+
+</div>
+
+<script src="js/data.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.min.js"></script>
+<script>
+// ── Loading Screen ──
+const loader = document.getElementById('loader');
+const loaderText = document.getElementById('loaderText');
+const msgs = ['INITIALIZING RESQNET', 'LOADING CITY GRAPH', 'CONNECTING MODULES', 'SYSTEM READY'];
+let mi = 0;
+const lt = setInterval(() => { if (++mi < msgs.length) loaderText.textContent = msgs[mi]; else clearInterval(lt); }, 300);
+window.addEventListener('load', () => {
+  setTimeout(() => { loader.classList.add('hidden'); setTimeout(() => loader.remove(), 600); }, 1400);
+});
+
+// ── Stat counter tick-up ──
+function countUp(el, target, duration = 1200) {
+  let start = 0, step = target / (duration / 16);
+  const timer = setInterval(() => {
+    start = Math.min(start + step, target);
+    el.textContent = Math.floor(start);
+    if (start >= target) clearInterval(timer);
+  }, 16);
+}
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    countUp(document.getElementById('ctr-hospitals'), 5);
+    countUp(document.getElementById('ctr-camps'), 4);
+    countUp(document.getElementById('ctr-patients'), 5);
+    countUp(document.getElementById('ctr-kits'), 8);
+  }, 1500);
+});
+
+// ── Card tilt effect ──
+function tiltCard(card, e) {
+  const r = card.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width - 0.5;
+  const y = (e.clientY - r.top)  / r.height - 0.5;
+  card.style.transform = `perspective(600px) rotateX(${-y*10}deg) rotateY(${x*10}deg) translateZ(4px)`;
+}
+function resetCard(card) {
+  card.style.transform = '';
+}
+
+// ── Three.js 3D Scene ──
+let scene, camera, renderer, animId;
+let autoRotate = true;
+let nodeObjects = [], edgeObjects = [];
+let cameraAngle = 0;
+
+const NODES_3D = [
+  ...RESQNET_DATA.hospitals.map(h => ({ id: h.id, name: h.name, type: 'hospital',   x: h.lng/10 - 5, z: h.lat/10 - 5, y: 0.8 })),
+  ...RESQNET_DATA.reliefCamps.map(c => ({ id: c.id, name: c.name, type: 'camp',    x: c.lng/10 - 5, z: c.lat/10 - 5, y: 0.4 }))
+];
+
+function initThree() {
+  const container = document.getElementById('three-container');
+  const W = container.clientWidth, H = container.clientHeight;
+
+  scene    = new THREE.Scene();
+  camera   = new THREE.PerspectiveCamera(50, W / H, 0.1, 200);
+  camera.position.set(0, 12, 16);
+  camera.lookAt(0, 0, 0);
+
+  renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('three-canvas'), antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(W, H);
+  renderer.setClearColor(0x080E1A, 1);
+
+  // Ambient + directional lights
+  scene.add(new THREE.AmbientLight(0x112233, 1.2));
+  const dirLight = new THREE.DirectionalLight(0x00D4FF, 0.8);
+  dirLight.position.set(5, 10, 5);
+  scene.add(dirLight);
+
+  // Grid plane
+  const grid = new THREE.GridHelper(14, 14, 0x1A2E4A, 0x1A2E4A);
+  grid.material.opacity = 0.5; grid.material.transparent = true;
+  scene.add(grid);
+
+  // Particles
+  const pGeo = new THREE.BufferGeometry();
+  const pCount = 200;
+  const pVerts = new Float32Array(pCount * 3);
+  for (let i = 0; i < pCount; i++) {
+    pVerts[i*3]   = (Math.random() - 0.5) * 20;
+    pVerts[i*3+1] = Math.random() * 8;
+    pVerts[i*3+2] = (Math.random() - 0.5) * 20;
+  }
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pVerts, 3));
+  const pMat = new THREE.PointsMaterial({ color: 0x1A4A6A, size: 0.06, transparent: true, opacity: 0.8 });
+  const particles = new THREE.Points(pGeo, pMat);
+  scene.add(particles);
+
+  // Build nodes
+  NODES_3D.forEach(n => {
+    let geo, mat;
+    if (n.type === 'hospital') {
+      geo = new THREE.SphereGeometry(0.28, 16, 16);
+      mat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, emissive: 0xAADDFF, emissiveIntensity: 0.6 });
+    } else {
+      geo = new THREE.OctahedronGeometry(0.25, 0);
+      mat = new THREE.MeshStandardMaterial({ color: 0xFFB800, emissive: 0xFFB800, emissiveIntensity: 0.5 });
+    }
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(n.x, n.y, n.z);
+    mesh.userData = n;
+    scene.add(mesh);
+    nodeObjects.push(mesh);
+
+    // Point light per node (dim)
+    const pl = new THREE.PointLight(n.type === 'hospital' ? 0xADD8FF : 0xFFBB00, 0.3, 3);
+    pl.position.set(n.x, n.y + 0.5, n.z);
+    scene.add(pl);
+  });
+
+  // Build edges from city graph
+  const graph = RESQNET_DATA.cityGraph;
+  const drawn = new Set();
+  const allNodes = [...RESQNET_DATA.hospitals, ...RESQNET_DATA.reliefCamps];
+  const nodePos = {};
+  NODES_3D.forEach(n => nodePos[n.id] = new THREE.Vector3(n.x, n.y, n.z));
+
+  Object.entries(graph).forEach(([from, edges]) => {
+    edges.forEach(({ to }) => {
+      const key = [from, to].sort().join('-');
+      if (drawn.has(key)) return;
+      drawn.add(key);
+      if (!nodePos[from] || !nodePos[to]) return;
+      const pts = [nodePos[from].clone(), nodePos[to].clone()];
+      // Slightly lift mid-point
+      const mid = pts[0].clone().lerp(pts[1], 0.5);
+      mid.y += 0.1;
+      const curve = new THREE.QuadraticBezierCurve3(pts[0], mid, pts[1]);
+      const tubeGeo = new THREE.TubeGeometry(curve, 20, 0.015, 4, false);
+      const tubeMat = new THREE.MeshBasicMaterial({ color: 0x1A2E4A, transparent: true, opacity: 0.7 });
+      const tube = new THREE.Mesh(tubeGeo, tubeMat);
+      scene.add(tube);
+      edgeObjects.push({ mesh: tube, from, to });
+    });
+  });
+
+  // Mouse hover raycasting
+  const raycaster = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+  const tooltip = document.getElementById('nodeTooltip');
+  container.addEventListener('mousemove', (e) => {
+    const rect = container.getBoundingClientRect();
+    mouse.x = ((e.clientX - rect.left) / rect.width)  * 2 - 1;
+    mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObjects(nodeObjects);
+    if (hits.length > 0) {
+      const n = hits[0].object.userData;
+      document.getElementById('tooltipName').textContent = n.name;
+      document.getElementById('tooltipType').textContent = n.type === 'hospital' ? '🏥 HOSPITAL' : '⛺ RELIEF CAMP';
+      document.getElementById('tooltipStatus').textContent = 'Status: ACTIVE';
+      tooltip.style.left = (e.clientX - rect.left + 12) + 'px';
+      tooltip.style.top  = (e.clientY - rect.top  - 40) + 'px';
+      tooltip.classList.add('visible');
+      hits[0].object.scale.setScalar(1.3);
+    } else {
+      tooltip.classList.remove('visible');
+      nodeObjects.forEach(n => n.scale.setScalar(1));
+    }
+  });
+
+  // Drag to orbit
+  let isDragging = false, prevMouse = { x: 0, y: 0 };
+  let cameraTheta = Math.PI / 4, cameraPhi = Math.PI / 3.5, cameraR = 20;
+  const updateCameraPos = () => {
+    camera.position.x = cameraR * Math.sin(cameraTheta) * Math.sin(cameraPhi);
+    camera.position.y = cameraR * Math.cos(cameraPhi);
+    camera.position.z = cameraR * Math.cos(cameraTheta) * Math.sin(cameraPhi);
+    camera.lookAt(0, 0, 0);
+  };
+  container.addEventListener('mousedown', e => { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; autoRotate = false; document.getElementById('toggleCameraBtn').style.opacity = '0.5'; });
+  window.addEventListener('mouseup', () => { isDragging = false; });
+  container.addEventListener('mousemove', e => {
+    if (!isDragging) return;
+    const dx = e.clientX - prevMouse.x, dy = e.clientY - prevMouse.y;
+    cameraTheta -= dx * 0.005; cameraPhi = Math.max(0.3, Math.min(Math.PI/2, cameraPhi + dy * 0.005));
+    prevMouse = { x: e.clientX, y: e.clientY };
+    updateCameraPos();
+  });
+  container.addEventListener('wheel', e => { cameraR = Math.max(8, Math.min(35, cameraR + e.deltaY * 0.02)); updateCameraPos(); });
+
+  window.toggleCameraRotation = () => {
+    autoRotate = !autoRotate;
+    document.getElementById('toggleCameraBtn').style.opacity = autoRotate ? '1' : '0.5';
+  };
+
+  let t = 0;
+  function animate() {
+    animId = requestAnimationFrame(animate);
+    t += 0.01;
+
+    // Particle drift
+    const pos = particles.geometry.attributes.position;
+    for (let i = 0; i < pCount; i++) {
+      pos.array[i*3+1] += 0.002;
+      if (pos.array[i*3+1] > 8) pos.array[i*3+1] = 0;
+    }
+    pos.needsUpdate = true;
+
+    // Node bob
+    nodeObjects.forEach((n, i) => {
+      n.position.y = n.userData.y + Math.sin(t + i) * 0.05;
+      n.rotation.y += 0.01;
+    });
+
+    // Auto camera orbit
+    if (autoRotate) {
+      cameraTheta += 0.003;
+      camera.position.x = 20 * Math.sin(cameraTheta) * Math.sin(Math.PI/3.5);
+      camera.position.y = 20 * Math.cos(Math.PI/3.5);
+      camera.position.z = 20 * Math.cos(cameraTheta) * Math.sin(Math.PI/3.5);
+      camera.lookAt(0, 0, 0);
+    }
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    const W2 = container.clientWidth, H2 = container.clientHeight;
+    camera.aspect = W2 / H2;
+    camera.updateProjectionMatrix();
+    renderer.setSize(W2, H2);
+  });
+}
+
+window.addEventListener('load', () => { setTimeout(initThree, 1500); });
+
+// ── Simulation ──
+let simRunning = false;
+window.startSimulation = function() {
+  if (simRunning) return;
+  simRunning = true;
+  const btn = document.getElementById('simBtn');
+  btn.textContent = '🔴 SIMULATION RUNNING...';
+  btn.style.color = 'var(--red)';
+  btn.style.borderColor = 'var(--red)';
+
+  // Trigger edge animation on 3D graph
+  let ei = 0;
+  const flashEdges = setInterval(() => {
+    if (ei < edgeObjects.length) {
+      edgeObjects[ei].mesh.material.color.setHex(0x00D4FF);
+      edgeObjects[ei].mesh.material.opacity = 1.0;
+      if (ei > 0) {
+        edgeObjects[ei-1].mesh.material.color.setHex(0x00E599);
+        edgeObjects[ei-1].mesh.material.opacity = 0.8;
+      }
+      ei++;
+    } else {
+      clearInterval(flashEdges);
+      setTimeout(() => {
+        simRunning = false;
+        btn.textContent = '⚡ SIMULATE DISASTER';
+        btn.style.color = '';
+        btn.style.borderColor = '';
+        // Reset edges
+        edgeObjects.forEach(e => {
+          e.mesh.material.color.setHex(0x1A2E4A);
+          e.mesh.material.opacity = 0.7;
+        });
+        addLog('✓ Simulation complete — all modules processed', 'success');
+      }, 1000);
+    }
+  }, 120);
+  addLog('→ Disaster simulation initiated', 'active');
+};
+
+function addLog(msg, type = 'info') {
+  const log = document.getElementById('opsLog');
+  const line = document.createElement('div');
+  line.className = `log-line log-${type}`;
+  line.textContent = msg;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (!e.altKey) return;
+  const map = { '1': 'map.html', '2': 'network.html', '3': 'supply.html', '4': 'route.html', '5': 'patients.html', '6': 'scheduler.html', '0': 'index.html' };
+  if (map[e.key]) { e.preventDefault(); window.location.href = map[e.key]; }
+});
+</script>
+</body>
+</html>

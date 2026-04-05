@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RESQNET — OT Scheduler</title>
+<meta name="description" content="N-Queens backtracking algorithm for conflict-free operation theatre scheduling.">
+<link rel="stylesheet" href="css/main.css"><link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<div class="module-loader" id="loader"><div class="loader-grid"></div><div class="loader-text">INITIALIZING OT MODULE</div><div class="loader-bar"><div class="loader-bar-fill"></div></div></div>
+
+<nav class="nav-bar">
+  <a href="index.html" class="nav-logo"><div class="nav-logo-icon"><svg width="28" height="28" viewBox="0 0 28 28" fill="none"><rect x="1" y="1" width="26" height="26" rx="4" stroke="#1A2E4A" stroke-width="1.5"/><path d="M14 4 L24 10 L24 18 L14 24 L4 18 L4 10 Z" fill="none" stroke="#00D4FF" stroke-width="1.5"/><circle cx="14" cy="14" r="3" fill="#00D4FF"/></svg><div class="pulse-dot"></div></div><div><div class="nav-logo-text">RESQNET</div><div class="nav-logo-sub">Command Center</div></div></a>
+  <div class="nav-tabs"><a href="index.html" class="nav-tab">Dashboard</a><a href="map.html" class="nav-tab">Map &amp; Nav</a><a href="network.html" class="nav-tab">Network</a><a href="supply.html" class="nav-tab">Supply Kit</a><a href="route.html" class="nav-tab">Route Optimizer</a><a href="patients.html" class="nav-tab">Patient Records</a><a href="scheduler.html" class="nav-tab active">OT Scheduler</a></div>
+  <div class="nav-badge alert-active"><div class="badge-dot"></div>DISASTER ACTIVE</div>
+</nav>
+
+<div class="page-wrap">
+  <!-- LEFT -->
+  <aside class="panel-left fade-in fade-in-2">
+    <div class="panel-section">
+      <div class="panel-title">Scheduler Settings</div>
+      <div class="form-group">
+        <label class="form-label">Number of Surgeries (N)</label>
+        <input type="range" class="form-range" id="nSlider" min="4" max="8" value="5" oninput="updateN(this.value)">
+        <div style="display:flex; justify-content:space-between; margin-top:4px;">
+          <span style="font-size:11px; color:var(--text-muted);">4</span>
+          <span class="mono text-cyan" id="nDisplay">5</span>
+          <span style="font-size:11px; color:var(--text-muted);">8</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Add Constraint</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div class="form-group">
+          <label class="form-label">Surgery</label>
+          <select class="form-select" id="constraintRow" style="font-size:12px;">
+            <option>0</option><option>1</option><option>2</option><option>3</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Theatre</label>
+          <select class="form-select" id="constraintCol" style="font-size:12px;">
+            <option>0</option><option>1</option><option>2</option><option>3</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-ghost w-full" onclick="addConstraint()" style="font-size:12px;">+ Block Slot</button>
+      <div id="constraintList" style="margin-top:8px; display:flex; flex-direction:column; gap:4px;"></div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Operation Requests</div>
+      <div id="opList"></div>
+    </div>
+
+    <div class="panel-section" style="flex:1;">
+      <div class="panel-title">Result</div>
+      <div id="schedulerResult" style="font-size:11px; color:var(--text-muted);">Run scheduler to see assignment</div>
+    </div>
+  </aside>
+
+  <!-- CENTER: 3D N-Queens Board -->
+  <main class="panel-center fade-in fade-in-3">
+    <div class="canvas-title-bar">
+      <div><span class="label-tag">Module 6</span><h2>OT Scheduler — N-Queens</h2></div>
+      <div class="d-flex gap-8">
+        <span class="status-pill idle" id="schedStatus">IDLE</span>
+        <button class="btn btn-ghost" onclick="resetAlgo()" style="font-size:11px; padding:5px 10px;">↺ Reset</button>
+      </div>
+    </div>
+
+    <!-- 3D board -->
+    <div class="nqueens-wrap">
+      <div class="nqueens-board" id="nqBoard"></div>
+    </div>
+
+    <!-- Timetable (shown after solution) -->
+    <div style="padding:0 20px 16px;" id="timetableSection" style="display:none;">
+      <div class="label-tag">Final Schedule Timetable</div>
+      <div id="timetable" style="margin-top:8px; font-family:var(--font-mono); font-size:11px;"></div>
+    </div>
+
+    <div class="algo-controls">
+      <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+      <button class="btn-icon" onclick="stepFwd()">▶</button>
+      <input type="range" class="speed-slider" id="speedSlider" min="50" max="1000" value="250" oninput="updateSpeed(this.value)">
+      <span class="speed-label" id="speedLabel">250ms</span>
+      <button class="btn-icon" onclick="resetAlgo()">↺</button>
+    </div>
+  </main>
+
+  <!-- RIGHT -->
+  <aside class="panel-right fade-in fade-in-4">
+    <div class="panel-section">
+      <div class="panel-title">Complexity</div>
+      <div class="complexity-badge">
+        <div class="complexity-row"><span class="complexity-key">Time</span><span class="complexity-val">O(n!)</span></div>
+        <div class="complexity-row"><span class="complexity-key">Space</span><span class="complexity-val">O(n)</span></div>
+        <div class="complexity-row"><span class="complexity-key">Steps</span><span class="step-counter" id="stepCounter">00000</span></div>
+      </div>
+    </div>
+    <div class="panel-section">
+      <div class="panel-title">Board Legend</div>
+      <div class="legend" style="flex-direction:column; gap:8px;">
+        <div class="legend-item"><div style="width:16px;height:16px;background:var(--cyan-dim);border:1px solid var(--cyan);border-radius:2px;"></div>Queen placed ✓</div>
+        <div class="legend-item"><div style="width:16px;height:16px;background:var(--amber-dim);border:1px solid var(--amber);border-radius:2px;"></div>Checking…</div>
+        <div class="legend-item"><div style="width:16px;height:16px;background:var(--red-dim);border:1px solid var(--red);border-radius:2px;"></div>Conflict / Backtrack</div>
+        <div class="legend-item"><div style="width:16px;height:16px;background:#0D2240;border:1px solid #1A3A60;border-radius:2px;"></div>Light cell</div>
+        <div class="legend-item"><div style="width:16px;height:16px;background:#07131F;border:1px solid #101D30;border-radius:2px;"></div>Dark cell</div>
+      </div>
+    </div>
+    <div class="panel-section" style="flex:1; display:flex; flex-direction:column;">
+      <div class="panel-title">Backtrack Log</div>
+      <div class="step-terminal" id="stepLog"></div>
+    </div>
+    <div class="panel-section">
+      <div class="info-pair"><span class="info-key">Board Size</span><span class="info-val mono" id="infoBoardSize">5×5</span></div>
+      <div class="info-pair"><span class="info-key">Backtracks</span><span class="info-val mono text-red" id="backtrackCount">0</span></div>
+      <div class="info-pair"><span class="info-key">Current Row</span><span class="info-val mono" id="currentRow">—</span></div>
+    </div>
+  </aside>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/algorithms/nqueens.js"></script>
+<script>
+window.addEventListener('load', () => {
+  document.getElementById('loader').classList.add('hidden');
+  setTimeout(()=>document.getElementById('loader').remove(),600);
+  buildOpList(); initBoard(); resetAlgo();
+});
+
+let N = 5, constraints = [];
+let gen = null, isPlaying = false, speed = 250, intervalId = null, stepCount = 0, backtrackCount = 0;
+let board = [];
+
+function updateN(v) {
+  N = parseInt(v);
+  document.getElementById('nDisplay').textContent = N;
+  document.getElementById('infoBoardSize').textContent = N+'×'+N;
+  updateConstraintOptions();
+  resetAlgo();
+}
+function updateConstraintOptions() {
+  ['constraintRow','constraintCol'].forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = Array.from({length:N},(_,i)=>`<option>${i}</option>`).join('');
+  });
+}
+
+function addConstraint() {
+  const r = parseInt(document.getElementById('constraintRow').value);
+  const c = parseInt(document.getElementById('constraintCol').value);
+  if (!constraints.find(x=>x.row===r&&x.col===c)) constraints.push({row:r, col:c});
+  renderConstraints(); resetAlgo();
+}
+function removeConstraint(i) { constraints.splice(i,1); renderConstraints(); resetAlgo(); }
+function renderConstraints() {
+  const list = document.getElementById('constraintList');
+  list.innerHTML = '';
+  constraints.forEach((c,i) => {
+    const el = document.createElement('div');
+    el.className='result-item'; el.style.cursor='pointer';
+    el.innerHTML=`<span class="ri-icon text-red">✕</span><span style="color:var(--text-muted);">Surgery ${c.row} blocked in Theatre ${c.col}</span>`;
+    el.onclick = () => removeConstraint(i);
+    list.appendChild(el);
+  });
+}
+
+function buildOpList() {
+  const list = document.getElementById('opList');
+  list.innerHTML = '';
+  RESQNET_DATA.operationRequests.forEach((op,i) => {
+    const el = document.createElement('div');
+    el.style.cssText='padding:8px 10px; border:1px solid var(--border); border-radius:3px; margin-bottom:6px; background:var(--bg-base);';
+    el.innerHTML=`<div style="font-size:12px; font-weight:600; color:var(--text-primary);">${op.targetSurgery}</div><div style="font-size:10px; color:var(--text-muted); font-family:var(--font-mono); margin-top:3px;">${op.doctor} · ${op.duration}h · ${op.patient}</div>`;
+    list.appendChild(el);
+  });
+}
+
+function initBoard() {
+  const boardEl = document.getElementById('nqBoard');
+  boardEl.style.gridTemplateColumns = `repeat(${N}, 54px)`;
+  boardEl.innerHTML = '';
+  board = [];
+  for (let r = 0; r < N; r++) {
+    board.push([]);
+    for (let c = 0; c < N; c++) {
+      const cell = document.createElement('div');
+      const isLight = (r + c) % 2 === 0;
+      cell.className = `nq-cell ${isLight ? 'light' : 'dark'}`;
+      cell.id = `nq-${r}-${c}`;
+      if (constraints.find(x=>x.row===r&&x.col===c)) cell.style.opacity='0.3';
+      boardEl.appendChild(cell);
+      board[r].push(cell);
+    }
+  }
+}
+
+function resetAlgo() {
+  pause();
+  initBoard();
+  gen = runNQueens(N, constraints);
+  stepCount = 0; backtrackCount = 0;
+  document.getElementById('stepCounter').textContent='00000';
+  document.getElementById('backtrackCount').textContent='0';
+  document.getElementById('currentRow').textContent='—';
+  document.getElementById('stepLog').innerHTML='';
+  document.getElementById('schedulerResult').textContent='Run scheduler to see assignment';
+  setStatus('idle','IDLE');
+}
+
+function clearBoard(highlightRow = -1) {
+  for (let r=0; r<N; r++) for (let c=0; c<N; c++) {
+    const cell = board[r]?.[c];
+    if (!cell) continue;
+    const isLight = (r+c)%2===0;
+    cell.className = `nq-cell ${isLight?'light':'dark'}`;
+    cell.textContent='';
+  }
+  if (highlightRow >= 0 && highlightRow < N) {
+    for (let c=0; c<N; c++) {
+      const cell = board[highlightRow]?.[c];
+      if (cell) cell.classList.add('checking');
+    }
+  }
+}
+
+function applyBoardState(state) {
+  for (let r=0;r<N;r++) for (let c=0;c<N;c++) {
+    const cell = board[r]?.[c];
+    if (!cell) continue;
+    const isLight = (r+c)%2===0;
+    cell.className = `nq-cell ${isLight?'light':'dark'}`;
+    cell.textContent='';
+  }
+
+  const b = state.board || [];
+  b.forEach((col, row) => {
+    if (col >= 0 && col < N) {
+      const cell = board[row]?.[col];
+      if (cell) { cell.className=`nq-cell ${(row+col)%2===0?'light':'dark'} queen`; cell.textContent='♛'; }
+    }
+  });
+
+  if (state.checkCell) {
+    const [r,c] = state.checkCell;
+    board[r]?.[c]?.classList.add('checking');
+  }
+  if (state.backtrackCell) {
+    const [r,c] = state.backtrackCell;
+    const cell = board[r]?.[c];
+    if (cell) { cell.className=`nq-cell ${(r+c)%2===0?'light':'dark'} backtrack`; setTimeout(()=>{ if(cell) { const isLight=(r+c)%2===0; cell.className=`nq-cell ${isLight?'light':'dark'}`; cell.textContent=''; }}, 500); }
+  }
+  if (state.conflictCell) {
+    const [r,c] = state.conflictCell;
+    board[r]?.[c]?.classList.add('conflict');
+  }
+  if (state.activeCell) {
+    const [r,c] = state.activeCell;
+    board[r]?.[c]?.classList.add('queen');
+  }
+  if (state.currentRow !== undefined) document.getElementById('currentRow').textContent = 'Surgery ' + state.currentRow;
+}
+
+function stepFwd() {
+  if (!gen) resetAlgo();
+  const { value, done } = gen.next();
+  if (done) { pause(); setStatus('done','SCHEDULED ✓'); return; }
+  if (!value) return;
+  stepCount++;
+  document.getElementById('stepCounter').textContent = String(stepCount).padStart(5,'0');
+  applyBoardState(value);
+
+  const type = value.backtrackCell ? 'error' : (value.solutionFound ? 'success' : (value.checkCell ? 'warn' : 'info'));
+  logStep(value.step, type);
+
+  if (value.backtrackCell) { backtrackCount++; document.getElementById('backtrackCount').textContent = backtrackCount; }
+  if (value.solutionFound) {
+    pause(); setStatus('done','SCHEDULED ✓');
+    showScheduleResult(value.board);
+  }
+}
+
+function showScheduleResult(b) {
+  const ops = RESQNET_DATA.operationRequests;
+  const res = document.getElementById('schedulerResult');
+  res.innerHTML = b.map((col, row) => {
+    const op = ops[row] || { targetSurgery: `Surgery ${row}`, doctor: `Dr. ${row}` };
+    return `<div class="result-item"><span class="ri-icon text-green">✓</span><span style="flex:1; color:var(--text-primary); font-size:11px;">${op.targetSurgery}</span><span class="badge badge-cyan">Theatre ${col}</span></div>`;
+  }).join('');
+}
+
+function togglePlay() { isPlaying ? pause() : play(); }
+function play() {
+  if(!gen) resetAlgo(); isPlaying=true;
+  document.getElementById('playBtn').textContent='⏸'; document.getElementById('playBtn').classList.add('playing');
+  setStatus('running','RUNNING'); intervalId=setInterval(stepFwd,speed);
+}
+function pause() { isPlaying=false; clearInterval(intervalId); document.getElementById('playBtn').textContent='▶'; document.getElementById('playBtn').classList.remove('playing'); }
+function updateSpeed(v) { speed=parseInt(v); document.getElementById('speedLabel').textContent=v+'ms'; if(isPlaying){pause();play();} }
+function setStatus(t,tx) { const el=document.getElementById('schedStatus'); el.className=`status-pill ${t}`; el.innerHTML=`<svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="currentColor"/></svg> ${tx}`; }
+function logStep(msg,type='info') { const log=document.getElementById('stepLog'); const line=document.createElement('div'); line.className=`log-line log-${type}`; line.textContent=(type==='error'?'✕ ':type==='success'?'✓ ':'→ ')+msg; log.appendChild(line); log.scrollTop=log.scrollHeight; }
+
+document.addEventListener('keydown', e=>{
+  if(e.key===' '){e.preventDefault();togglePlay();}
+  if(e.altKey){const m={'1':'map.html','2':'network.html','3':'supply.html','4':'route.html','5':'patients.html','6':'scheduler.html','0':'index.html'};if(m[e.key]){e.preventDefault();window.location.href=m[e.key];}}
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RESQNET — Emergency Supply Kit Packer</title>
+<meta name="description" content="Greedy fractional knapsack algorithm for emergency supply kit optimization.">
+<link rel="stylesheet" href="css/main.css"><link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<div class="module-loader" id="loader"><div class="loader-grid"></div><div class="loader-text">INITIALIZING SUPPLY MODULE</div><div class="loader-bar"><div class="loader-bar-fill"></div></div></div>
+
+<nav class="nav-bar">
+  <a href="index.html" class="nav-logo"><div class="nav-logo-icon"><svg width="28" height="28" viewBox="0 0 28 28" fill="none"><rect x="1" y="1" width="26" height="26" rx="4" stroke="#1A2E4A" stroke-width="1.5"/><path d="M14 4 L24 10 L24 18 L14 24 L4 18 L4 10 Z" fill="none" stroke="#00D4FF" stroke-width="1.5"/><circle cx="14" cy="14" r="3" fill="#00D4FF"/></svg><div class="pulse-dot"></div></div><div><div class="nav-logo-text">RESQNET</div><div class="nav-logo-sub">Command Center</div></div></a>
+  <div class="nav-tabs"><a href="index.html" class="nav-tab">Dashboard</a><a href="map.html" class="nav-tab">Map &amp; Nav</a><a href="network.html" class="nav-tab">Network</a><a href="supply.html" class="nav-tab active">Supply Kit</a><a href="route.html" class="nav-tab">Route Optimizer</a><a href="patients.html" class="nav-tab">Patient Records</a><a href="scheduler.html" class="nav-tab">OT Scheduler</a></div>
+  <div class="nav-badge alert-active"><div class="badge-dot"></div>DISASTER ACTIVE</div>
+</nav>
+
+<div class="page-wrap">
+  <aside class="panel-left fade-in fade-in-2">
+    <div class="panel-section">
+      <div class="panel-title">Kit Parameters</div>
+      <div class="form-group">
+        <label class="form-label">Max Capacity (kg)</label>
+        <input type="range" class="form-range" id="weightLimit" min="5" max="25" value="15" oninput="updateLimit(this.value)">
+        <div style="display:flex; justify-content:space-between; margin-top:4px;">
+          <span style="font-size:11px; color:var(--text-muted);">5kg</span>
+          <span style="font-family:var(--font-mono); font-size:13px; color:var(--cyan);" id="limitDisplay">15 kg</span>
+          <span style="font-size:11px; color:var(--text-muted);">25kg</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Kit Status</div>
+      <div class="capacity-bar-wrap" style="height:10px; margin-bottom:8px;">
+        <div class="capacity-bar-fill" id="weightBar" style="width:0%; background:var(--cyan);"></div>
+      </div>
+      <div class="info-pair"><span class="info-key">Weight Used</span><span class="info-val mono text-cyan" id="weightUsed">0 kg</span></div>
+      <div class="info-pair"><span class="info-key">Priority Score</span><span class="info-val mono text-green" id="valueAchieved">0</span></div>
+      <div class="info-pair"><span class="info-key">Items Packed</span><span class="info-val mono" id="itemsPacked">0</span></div>
+    </div>
+
+    <div class="panel-section" style="flex:1;">
+      <div class="panel-title">Supply Items</div>
+      <div id="supplyList"></div>
+    </div>
+  </aside>
+
+  <main class="panel-center fade-in fade-in-3">
+    <div class="canvas-title-bar">
+      <div><span class="label-tag">Module 3</span><h2>Emergency Supply Kit Packer</h2></div>
+      <span class="status-pill idle" id="supplyStatus">IDLE</span>
+    </div>
+
+    <!-- Center visualization: bar chart + detail -->
+    <div style="flex:1; display:flex; flex-direction:column; padding:20px; gap:16px; overflow-y:auto;">
+      <!-- Bar chart -->
+      <div>
+        <div class="label-tag">Greedy Sort: Value/Weight Ratio</div>
+        <div style="display:flex; align-items:flex-end; gap:6px; height:120px; border-bottom:1px solid var(--border); margin-top:8px; padding-bottom:4px;" id="ratioChart"></div>
+        <div style="display:flex; gap:6px; margin-top:4px;" id="ratioLabels"></div>
+      </div>
+
+      <!-- Knapsack fill visual -->
+      <div>
+        <div class="label-tag">Kit Capacity Fill</div>
+        <div style="height:48px; background:var(--bg-surface); border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden; position:relative; margin-top:8px;">
+          <div id="kitFillBar" style="height:100%; width:0%; background:linear-gradient(90deg,var(--cyan),var(--green)); transition:width 0.4s ease; border-radius:0;"></div>
+          <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:12px; color:var(--text-primary);" id="kitFillLabel">0 / 15 kg</div>
+        </div>
+      </div>
+
+      <!-- Active item detail -->
+      <div id="activeItemDetail" style="background:var(--bg-surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:16px; display:none;">
+        <div class="label-tag">Currently Evaluating</div>
+        <div style="font-size:16px; font-weight:600; color:var(--text-primary); margin-top:4px;" id="activeItemName">—</div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-top:12px;">
+          <div class="route-stat"><div class="route-stat-val" id="activeItemWeight">—</div><div class="route-stat-label">Weight</div></div>
+          <div class="route-stat"><div class="route-stat-val" id="activeItemValue">—</div><div class="route-stat-label">Priority</div></div>
+          <div class="route-stat"><div class="route-stat-val text-amber" id="activeItemRatio">—</div><div class="route-stat-label">Ratio</div></div>
+        </div>
+      </div>
+
+      <!-- Packed items table -->
+      <div>
+        <div class="label-tag">Packed Items</div>
+        <div class="result-list" id="packedList" style="margin-top:8px; max-height:200px;"></div>
+      </div>
+    </div>
+
+    <div class="algo-controls">
+      <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+      <button class="btn-icon" onclick="stepFwd()">▶</button>
+      <input type="range" class="speed-slider" id="speedSlider" min="200" max="2000" value="900" oninput="updateSpeed(this.value)">
+      <span class="speed-label" id="speedLabel">900ms</span>
+      <button class="btn-icon" onclick="resetAlgo()">↺</button>
+    </div>
+  </main>
+
+  <aside class="panel-right fade-in fade-in-4">
+    <div class="panel-section">
+      <div class="panel-title">Complexity</div>
+      <div class="complexity-badge">
+        <div class="complexity-row"><span class="complexity-key">Time</span><span class="complexity-val">O(n log n)</span></div>
+        <div class="complexity-row"><span class="complexity-key">Space</span><span class="complexity-val">O(n)</span></div>
+        <div class="complexity-row"><span class="complexity-key">Steps</span><span class="step-counter" id="stepCounter">00000</span></div>
+      </div>
+    </div>
+    <div class="panel-section" style="flex:1; display:flex; flex-direction:column;">
+      <div class="panel-title">Greedy Decision Log</div>
+      <div class="step-terminal" id="stepLog"></div>
+    </div>
+    <div class="panel-section">
+      <div class="panel-title">Statistics</div>
+      <div class="info-pair"><span class="info-key">Items Available</span><span class="info-val mono">8</span></div>
+      <div class="info-pair"><span class="info-key">Capacity Limit</span><span class="info-val mono" id="statCap">15 kg</span></div>
+      <div class="info-pair"><span class="info-key">Efficiency</span><span class="info-val mono text-green" id="efficiency">—</span></div>
+    </div>
+  </aside>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/algorithms/knapsack.js"></script>
+<script>
+window.addEventListener('load', () => { document.getElementById('loader').classList.add('hidden'); setTimeout(()=>document.getElementById('loader').remove(),600); buildRatioChart(); buildSupplyList(); resetAlgo(); });
+
+let maxWeight = 15;
+const supplies = RESQNET_DATA.supplies;
+let gen = null, isPlaying = false, speed = 900, intervalId = null, stepCount = 0;
+let currentState = {};
+
+function updateLimit(v) { maxWeight = parseInt(v); document.getElementById('limitDisplay').textContent = v+' kg'; document.getElementById('statCap').textContent = v+' kg'; resetAlgo(); buildRatioChart(); }
+
+function buildRatioChart() {
+  const sorted = [...supplies].map(s=>({...s, ratio:s.value/s.weight})).sort((a,b)=>b.ratio-a.ratio);
+  const maxRatio = Math.max(...sorted.map(s=>s.ratio));
+  const chart = document.getElementById('ratioChart');
+  const labels = document.getElementById('ratioLabels');
+  chart.innerHTML = ''; labels.innerHTML = '';
+  sorted.forEach(s => {
+    const pct = (s.ratio / maxRatio) * 100;
+    const bar = document.createElement('div');
+    bar.style.cssText = `flex:1; background:var(--cyan-dim); border:1px solid var(--border-glow); border-radius:3px 3px 0 0; height:${pct}%; position:relative; transition:all 0.3s;`;
+    bar.title = `Ratio: ${s.ratio.toFixed(1)}`;
+    const val = document.createElement('div');
+    val.style.cssText = 'position:absolute; top:-18px; left:50%; transform:translateX(-50%); font-size:9px; font-family:var(--font-mono); color:var(--cyan); white-space:nowrap;';
+    val.textContent = s.ratio.toFixed(0);
+    bar.appendChild(val);
+    bar.id = 'ratioBar-' + s.id;
+    chart.appendChild(bar);
+    const lbl = document.createElement('div');
+    lbl.style.cssText = 'flex:1; font-size:9px; text-align:center; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;';
+    lbl.textContent = s.name.split(' ')[0];
+    labels.appendChild(lbl);
+  });
+}
+
+function buildSupplyList() {
+  const list = document.getElementById('supplyList');
+  list.innerHTML = '';
+  supplies.forEach(s => {
+    const card = document.createElement('div');
+    card.className = 'supply-card';
+    card.id = 'scard-' + s.id;
+    card.innerHTML = `
+      <div style="flex:1;">
+        <div class="supply-name">${s.name}</div>
+        <div style="display:flex; gap:8px; margin-top:4px;">
+          <span class="badge badge-muted">${s.weight}kg</span>
+          <span class="badge badge-cyan">⭐${s.value}</span>
+          <span class="badge badge-amber">R:${(s.value/s.weight).toFixed(1)}</span>
+        </div>
+      </div>
+    `;
+    list.appendChild(card);
+  });
+}
+
+function resetAlgo() {
+  pause();
+  gen = runKnapsack(supplies, maxWeight);
+  stepCount = 0; currentState = {};
+  document.getElementById('stepCounter').textContent = '00000';
+  document.getElementById('stepLog').innerHTML = '';
+  document.getElementById('packedList').innerHTML = '';
+  document.getElementById('weightUsed').textContent = '0 kg';
+  document.getElementById('valueAchieved').textContent = '0';
+  document.getElementById('itemsPacked').textContent = '0';
+  document.getElementById('kitFillBar').style.width = '0%';
+  document.getElementById('kitFillLabel').textContent = `0 / ${maxWeight} kg`;
+  document.getElementById('weightBar').style.width = '0%';
+  document.getElementById('activeItemDetail').style.display = 'none';
+  document.getElementById('efficiency').textContent = '—';
+  setStatus('idle','IDLE');
+  supplies.forEach(s => {
+    const card = document.getElementById('scard-' + s.id);
+    if (card) { card.className = 'supply-card'; }
+  });
+}
+
+function stepFwd() {
+  if (!gen) resetAlgo();
+  const { value, done } = gen.next();
+  if (done) { pause(); setStatus('done','DONE ✓'); return; }
+  if (!value) return;
+  currentState = value;
+  stepCount++;
+  document.getElementById('stepCounter').textContent = String(stepCount).padStart(5,'0');
+  updateUI(value);
+  logStep(value.step, value.finished ? 'success' : (value.activeItem ? 'active' : 'info'));
+  if (value.finished) { pause(); setStatus('done','DONE ✓'); }
+}
+
+function updateUI(state) {
+  const limit = maxWeight;
+  const usedW = state.currentWeight || 0;
+  const usedV = state.currentValue || 0;
+  const pct = Math.min((usedW / limit) * 100, 100);
+
+  document.getElementById('weightUsed').textContent    = usedW.toFixed(1) + ' kg';
+  document.getElementById('valueAchieved').textContent = usedV.toFixed(0);
+  document.getElementById('itemsPacked').textContent   = (state.packedItems || []).length;
+  document.getElementById('kitFillBar').style.width    = pct + '%';
+  document.getElementById('kitFillLabel').textContent  = `${usedW.toFixed(1)} / ${limit} kg`;
+  document.getElementById('weightBar').style.width     = pct + '%';
+
+  const barEl = document.getElementById('weightBar');
+  if (pct > 90) barEl.style.background = 'var(--red)';
+  else if (pct > 60) barEl.style.background = 'var(--amber)';
+  else barEl.style.background = 'var(--cyan)';
+
+  if (usedW > 0 && state.currentValue) {
+    document.getElementById('efficiency').textContent = ((usedV / (usedW * 10)) * 100).toFixed(0) + '%';
+  }
+
+  // Highlight active item
+  supplies.forEach(s => {
+    const card = document.getElementById('scard-' + s.id);
+    if (!card) return;
+    const packed = (state.packedItems || []).find(p => p.id === s.id);
+    if (s.id === state.activeItem) {
+      card.className = 'supply-card active-item';
+      // show detail
+      document.getElementById('activeItemDetail').style.display = 'block';
+      document.getElementById('activeItemName').textContent    = s.name;
+      document.getElementById('activeItemWeight').textContent  = s.weight + 'kg';
+      document.getElementById('activeItemValue').textContent   = s.value;
+      document.getElementById('activeItemRatio').textContent   = (s.value/s.weight).toFixed(2);
+    } else if (packed) {
+      card.className = packed.fraction < 1 ? 'supply-card partial' : 'supply-card packed';
+    } else {
+      card.className = 'supply-card';
+    }
+  });
+
+  // Packed items list
+  const pl = document.getElementById('packedList');
+  pl.innerHTML = '';
+  (state.packedItems || []).forEach(p => {
+    const item = document.createElement('div');
+    item.className = 'result-item';
+    item.innerHTML = `<span class="ri-icon">✓</span><span style="flex:1; color:var(--text-primary);">${supplies.find(s=>s.id===p.id)?.name || p.id}</span><span class="badge ${p.fraction < 1 ? 'badge-amber' : 'badge-green'}">${p.fraction<1 ? (p.fraction*100).toFixed(0)+'%' : 'FULL'}</span><span style="font-family:var(--font-mono); font-size:10px; color:var(--text-muted);">${p.addedWeight.toFixed(1)}kg</span>`;
+    pl.appendChild(item);
+  });
+}
+
+function togglePlay() { isPlaying ? pause() : play(); }
+function play() {
+  if (!gen) resetAlgo();
+  isPlaying = true;
+  document.getElementById('playBtn').textContent = '⏸'; document.getElementById('playBtn').classList.add('playing');
+  setStatus('running','RUNNING');
+  intervalId = setInterval(stepFwd, speed);
+}
+function pause() {
+  isPlaying = false; clearInterval(intervalId);
+  document.getElementById('playBtn').textContent = '▶'; document.getElementById('playBtn').classList.remove('playing');
+}
+function updateSpeed(v) { speed=parseInt(v); document.getElementById('speedLabel').textContent=v+'ms'; if(isPlaying){pause();play();} }
+function setStatus(t,tx) { const el=document.getElementById('supplyStatus'); el.className=`status-pill ${t}`; el.innerHTML=`<svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="currentColor"/></svg> ${tx}`; }
+function logStep(msg, type='info') { const log=document.getElementById('stepLog'); const line=document.createElement('div'); line.className=`log-line log-${type}`; line.textContent='→ '+msg; log.appendChild(line); log.scrollTop=log.scrollHeight; }
+
+document.addEventListener('keydown', e => {
+  if(e.key===' '){e.preventDefault();togglePlay();}
+  if(e.altKey){const m={'1':'map.html','2':'network.html','3':'supply.html','4':'route.html','5':'patients.html','6':'scheduler.html','0':'index.html'};if(m[e.key]){e.preventDefault();window.location.href=m[e.key];}}
+});
+</script>
+</body>
+</html>

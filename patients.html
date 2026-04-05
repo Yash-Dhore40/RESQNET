@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RESQNET — Patient Records Search</title>
+<meta name="description" content="KMP string matching and LCS dynamic programming for patient records search and comparison.">
+<link rel="stylesheet" href="css/main.css"><link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<div class="module-loader" id="loader"><div class="loader-grid"></div><div class="loader-text">INITIALIZING PATIENT MODULE</div><div class="loader-bar"><div class="loader-bar-fill"></div></div></div>
+
+<nav class="nav-bar">
+  <a href="index.html" class="nav-logo"><div class="nav-logo-icon"><svg width="28" height="28" viewBox="0 0 28 28" fill="none"><rect x="1" y="1" width="26" height="26" rx="4" stroke="#1A2E4A" stroke-width="1.5"/><path d="M14 4 L24 10 L24 18 L14 24 L4 18 L4 10 Z" fill="none" stroke="#00D4FF" stroke-width="1.5"/><circle cx="14" cy="14" r="3" fill="#00D4FF"/></svg><div class="pulse-dot"></div></div><div><div class="nav-logo-text">RESQNET</div><div class="nav-logo-sub">Command Center</div></div></a>
+  <div class="nav-tabs"><a href="index.html" class="nav-tab">Dashboard</a><a href="map.html" class="nav-tab">Map &amp; Nav</a><a href="network.html" class="nav-tab">Network</a><a href="supply.html" class="nav-tab">Supply Kit</a><a href="route.html" class="nav-tab">Route Optimizer</a><a href="patients.html" class="nav-tab active">Patient Records</a><a href="scheduler.html" class="nav-tab">OT Scheduler</a></div>
+  <div class="nav-badge alert-active"><div class="badge-dot"></div>DISASTER ACTIVE</div>
+</nav>
+
+<div class="page-wrap">
+  <!-- LEFT: Patient list + search -->
+  <aside class="panel-left fade-in fade-in-2">
+    <div class="panel-section">
+      <div class="panel-title">KMP Search</div>
+      <div class="form-group">
+        <label class="form-label">Search Query</label>
+        <input type="text" class="form-input" id="searchQuery" placeholder="e.g. fever" value="fever">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Search Field</label>
+        <select class="form-select" id="searchField">
+          <option value="symptoms">Symptoms</option>
+          <option value="name">Name</option>
+          <option value="dnaSequence">DNA Sequence</option>
+        </select>
+      </div>
+      <button class="btn btn-primary w-full" onclick="runKMPSearch()" style="font-size:12px;">⚡ KMP Search</button>
+    </div>
+
+    <div class="panel-section" style="flex:1;">
+      <div class="panel-title">Patient Database</div>
+      <div id="patientList"></div>
+    </div>
+  </aside>
+
+  <!-- CENTER: Visualization area -->
+  <main class="panel-center fade-in fade-in-3">
+    <div class="canvas-title-bar">
+      <div><span class="label-tag">Module 5</span><h2>Patient Records Search</h2></div>
+      <div class="d-flex gap-8">
+        <span class="status-pill idle" id="patStatus">IDLE</span>
+        <div class="algo-toggle" style="font-size:11px;">
+          <button class="algo-toggle-btn active" id="btnKMP" onclick="switchView('kmp')">KMP</button>
+          <button class="algo-toggle-btn" id="btnLCS" onclick="switchView('lcs')">LCS</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- KMP view -->
+    <div id="kmpView" style="flex:1; padding:20px; display:flex; flex-direction:column; gap:16px; overflow-y:auto;">
+      <div>
+        <div class="label-tag">Text Being Searched</div>
+        <div class="kmp-text-display" id="kmpText" style="margin-top:8px;"></div>
+      </div>
+      <div>
+        <div class="label-tag">Pattern</div>
+        <div class="kmp-text-display" id="kmpPattern" style="margin-top:8px;"></div>
+      </div>
+      <div>
+        <div class="label-tag">KMP Failure Function (LPS Array)</div>
+        <div class="lps-array" id="lpsArray" style="margin-top:8px;"></div>
+      </div>
+      <div>
+        <div class="label-tag">Match Results</div>
+        <div id="kmpResults" class="result-list" style="margin-top:8px; max-height:120px;"></div>
+      </div>
+    </div>
+
+    <!-- LCS view -->
+    <div id="lcsView" style="flex:1; padding:20px; display:none; flex-direction:column; gap:16px; overflow-y:auto;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+        <div class="form-group">
+          <label class="form-label">Patient A</label>
+          <select class="form-select" id="lcsPatA">
+            <option value="0">P001 — John Doe</option>
+            <option value="1">P002 — Jane Smith</option>
+            <option value="2">P003 — Robert Brown</option>
+            <option value="3">P004 — Emily Davis</option>
+            <option value="4">P005 — Michael Wilson</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Patient B</label>
+          <select class="form-select" id="lcsPatB">
+            <option value="0">P001 — John Doe</option>
+            <option value="1" selected>P002 — Jane Smith</option>
+            <option value="2">P003 — Robert Brown</option>
+            <option value="3">P004 — Emily Davis</option>
+            <option value="4">P005 — Michael Wilson</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+        <div class="form-group">
+          <label class="form-label">Compare Field</label>
+          <select class="form-select" id="lcsField">
+            <option value="dnaSequence">DNA Sequence</option>
+            <option value="symptoms">Symptoms</option>
+          </select>
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+          <button class="btn btn-primary w-full" onclick="runLCSCompare()" style="font-size:12px;">Run LCS</button>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:4px;">
+        <div>
+          <div class="label-tag">String A</div>
+          <div style="font-family:var(--font-mono); font-size:12px; color:var(--text-muted); padding:8px; background:var(--bg-base); border:1px solid var(--border); border-radius:3px; margin-top:4px; word-break:break-all;" id="lcsStr1">—</div>
+        </div>
+        <div>
+          <div class="label-tag">String B</div>
+          <div style="font-family:var(--font-mono); font-size:12px; color:var(--text-muted); padding:8px; background:var(--bg-base); border:1px solid var(--border); border-radius:3px; margin-top:4px; word-break:break-all;" id="lcsStr2">—</div>
+        </div>
+      </div>
+      <div>
+        <div class="label-tag">DP Table</div>
+        <div class="lcs-table-wrap" id="lcsTableWrap" style="margin-top:8px;">
+          <div style="font-size:11px; color:var(--text-muted);">Select patients and run LCS to see DP table</div>
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+        <div class="route-stat"><div class="route-stat-val text-green" id="lcsResult">—</div><div class="route-stat-label">LCS Result</div></div>
+        <div class="route-stat"><div class="route-stat-val" id="lcsLength">—</div><div class="route-stat-label">LCS Length</div></div>
+        <div class="route-stat"><div class="route-stat-val text-cyan" id="lcsSimilarity">—</div><div class="route-stat-label">Similarity</div></div>
+      </div>
+    </div>
+
+    <div class="algo-controls" id="lcsControls" style="display:none;">
+      <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+      <button class="btn-icon" onclick="stepFwd()">▶</button>
+      <input type="range" class="speed-slider" id="speedSlider" min="50" max="800" value="300" oninput="updateSpeed(this.value)">
+      <span class="speed-label" id="speedLabel">300ms</span>
+      <button class="btn-icon" onclick="resetLCS()">↺</button>
+    </div>
+  </main>
+
+  <!-- RIGHT -->
+  <aside class="panel-right fade-in fade-in-4">
+    <div class="panel-section">
+      <div class="panel-title">Complexity</div>
+      <div class="complexity-badge">
+        <div class="complexity-row"><span class="complexity-key">KMP Time</span><span class="complexity-val">O(n + m)</span></div>
+        <div class="complexity-row"><span class="complexity-key">LCS Time</span><span class="complexity-val">O(mn)</span></div>
+        <div class="complexity-row"><span class="complexity-key">Steps</span><span class="step-counter" id="stepCounter">00000</span></div>
+      </div>
+    </div>
+    <div class="panel-section" style="flex:1; display:flex; flex-direction:column;">
+      <div class="panel-title">Step Log</div>
+      <div class="step-terminal" id="stepLog"></div>
+    </div>
+    <div class="panel-section">
+      <div class="panel-title">Selected Patient</div>
+      <div id="patientDetail" style="font-size:12px; color:var(--text-muted);">—</div>
+    </div>
+  </aside>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/algorithms/kmp.js"></script>
+<script src="js/algorithms/lcs.js"></script>
+<script>
+window.addEventListener('load', () => {
+  document.getElementById('loader').classList.add('hidden');
+  setTimeout(()=>document.getElementById('loader').remove(),600);
+  buildPatientList(); renderKMPText(); renderPattern();
+});
+
+const patients = RESQNET_DATA.patients;
+let selectedPatient = null, currentView = 'kmp';
+let lcsGen = null, isPlaying = false, speed = 300, intervalId = null, stepCount = 0;
+
+function buildPatientList() {
+  const list = document.getElementById('patientList');
+  list.innerHTML = '';
+  patients.forEach((p, i) => {
+    const card = document.createElement('div');
+    card.className = 'patient-card'; card.id = 'pcard-' + i;
+    card.innerHTML = `<div class="patient-name">${p.name}</div><div class="patient-meta">${p.id} · ${p.bloodType} · Age ${p.age}</div><div class="patient-meta" style="margin-top:4px; color:var(--text-dim);">${p.symptoms.substring(0,40)}…</div>`;
+    card.onclick = () => selectPatient(i);
+    list.appendChild(card);
+  });
+}
+
+function selectPatient(i) {
+  document.querySelectorAll('.patient-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('pcard-' + i)?.classList.add('selected');
+  selectedPatient = patients[i];
+  const desc = document.getElementById('patientDetail');
+  desc.innerHTML = `<div class="info-pair"><span class="info-key">Name</span><span class="info-val">${selectedPatient.name}</span></div><div class="info-pair"><span class="info-key">Blood</span><span class="info-val">${selectedPatient.bloodType}</span></div><div class="info-pair"><span class="info-key">DNA</span><span class="info-val mono" style="font-size:10px;">${selectedPatient.dnaSequence}</span></div>`;
+}
+
+function switchView(v) {
+  currentView = v;
+  document.getElementById('kmpView').style.display   = v === 'kmp' ? 'flex' : 'none';
+  document.getElementById('lcsView').style.display   = v === 'lcs' ? 'flex' : 'none';
+  document.getElementById('lcsControls').style.display = v === 'lcs' ? 'flex' : 'none';
+  document.getElementById('btnKMP').classList.toggle('active', v === 'kmp');
+  document.getElementById('btnLCS').classList.toggle('active', v === 'lcs');
+}
+
+// ── KMP ──
+function renderKMPText() {
+  const query = document.getElementById('searchQuery').value;
+  const field = document.getElementById('searchField').value;
+  const text   = patients.map(p => p[field]).join(' | ');
+  const el = document.getElementById('kmpText');
+  el.innerHTML = '';
+  [...text].forEach((ch, i) => {
+    const span = document.createElement('span');
+    span.className = 'kmp-char'; span.id = 'kmpChar-' + i;
+    span.textContent = ch === ' ' ? '\u00A0' : ch;
+    el.appendChild(span);
+  });
+  renderPattern(); buildLPS(query);
+}
+
+function renderPattern() {
+  const query = document.getElementById('searchQuery').value;
+  const el = document.getElementById('kmpPattern');
+  el.innerHTML = '';
+  [...query].forEach(ch => {
+    const span = document.createElement('span');
+    span.className='kmp-char'; span.textContent=ch;
+    el.appendChild(span);
+  });
+}
+
+function buildLPS(pattern) {
+  const lps = new Array(pattern.length).fill(0);
+  let len=0, i=1;
+  while(i<pattern.length) {
+    if(pattern[i]===pattern[len]) { len++; lps[i]=len; i++; }
+    else { if(len!==0) len=lps[len-1]; else { lps[i]=0; i++; } }
+  }
+  const arr = document.getElementById('lpsArray');
+  arr.innerHTML = '';
+  [...pattern].forEach((ch,i) => {
+    const cell = document.createElement('div');
+    cell.className = 'lps-cell';
+    cell.innerHTML = `<div class="lps-cell-idx">${i}</div><div class="lps-cell-val">${lps[i]}</div>`;
+    arr.appendChild(cell);
+  });
+  return lps;
+}
+
+function runKMPSearch() {
+  const query = document.getElementById('searchQuery').value.trim();
+  if (!query) return;
+  const field = document.getElementById('searchField').value;
+  const text  = patients.map(p => p[field]).join(' | ');
+  setStatus('running','RUNNING'); clearLog();
+  renderKMPText();
+
+  const gen = runKMP(text, query);
+  let matchRanges = [];
+  const results = document.getElementById('kmpResults');
+  results.innerHTML = '';
+  let steps = 0;
+  let delay = 0;
+
+  function tick() {
+    const { value, done } = gen.next();
+    if (done) { setStatus('done', `FOUND ${matchRanges.length}`); return; }
+    if (!value) { setTimeout(tick, 30); return; }
+    steps++;
+    document.getElementById('stepCounter').textContent = String(steps).padStart(5,'0');
+    logStep(value.step, value.phase===1?'warn':(value.matches?.length>matchRanges.length?'success':'info'));
+
+    if (value.lps) {
+      const cells = document.getElementById('lpsArray').children;
+      [...cells].forEach((c,i) => c.classList.toggle('active', i===value.patternI));
+    }
+
+    const allChars = document.querySelectorAll('.kmp-char');
+    if (value.textI !== undefined) {
+      allChars.forEach((c,i) => {
+        c.className='kmp-char';
+        if ((value.matches||[]).some(m=>i>=m&&i<m+query.length)) c.classList.add('match');
+        else if (i===value.textI) c.classList.add('current');
+      });
+    }
+
+    if (value.matches && value.matches.length > matchRanges.length) {
+      matchRanges = [...value.matches];
+      const r = document.createElement('div');
+      r.className = 'result-item'; r.innerHTML = `<span class="ri-icon text-green">✓</span><span style="color:var(--green);">Match at index ${value.matches[value.matches.length-1]}</span>`;
+      results.appendChild(r);
+    }
+    if (value.finished) { setStatus('done', `${matchRanges.length} match(es) found`); return; }
+    setTimeout(tick, 120);
+  }
+  tick();
+}
+
+// ── LCS ──
+function runLCSCompare() {
+  const a = parseInt(document.getElementById('lcsPatA').value);
+  const b = parseInt(document.getElementById('lcsPatB').value);
+  const field = document.getElementById('lcsField').value;
+  const s1 = patients[a][field];
+  const s2 = patients[b][field];
+  document.getElementById('lcsStr1').textContent = s1;
+  document.getElementById('lcsStr2').textContent = s2;
+  lcsGen = runLCS(s1, s2);
+  stepCount = 0; isPlaying = false;
+  clearLog(); buildInitialTable(s1, s2);
+}
+
+function buildInitialTable(s1, s2) {
+  const wrap = document.getElementById('lcsTableWrap');
+  wrap.innerHTML = '';
+  const table = document.createElement('table');
+  table.className = 'lcs-table';
+  // Header row
+  const hrow = document.createElement('tr');
+  ['', '', ...s2].forEach((ch, j) => {
+    const th = document.createElement('td');
+    th.className = 'lcs-cell header';
+    th.textContent = j === 0 ? '' : j === 1 ? '' : ch;
+    hrow.appendChild(th);
+  });
+  table.appendChild(hrow);
+  // Rows
+  for (let i = 0; i <= s1.length; i++) {
+    const row = document.createElement('tr');
+    for (let jj = 0; jj <= s2.length + 1; jj++) {
+      const td = document.createElement('td');
+      td.className = 'lcs-cell';
+      td.id = `lcs-${i}-${jj-1}`;
+      if (jj === 0) { td.textContent = i === 0 ? '' : s1[i-1]; td.className = 'lcs-cell header'; }
+      else if (jj > 0) { td.textContent = ''; td.id = `lcs-${i}-${jj-1}`; }
+      row.appendChild(td);
+    }
+    table.appendChild(row);
+  }
+  wrap.appendChild(table);
+  setStatus('idle','IDLE');
+}
+
+function stepFwd() {
+  if (!lcsGen) return;
+  const { value, done } = lcsGen.next();
+  if (done) { pause(); setStatus('done','LCS DONE'); return; }
+  if (!value) return;
+  stepCount++;
+  document.getElementById('stepCounter').textContent = String(stepCount).padStart(5,'0');
+  applyLCSState(value);
+  logStep(value.step, value.solutionFound||value.finished?'success':(value.match?'active':'info'));
+  if (value.finished) {
+    pause(); setStatus('done','LCS DONE');
+    document.getElementById('lcsResult').textContent = value.finalLCS || '—';
+    document.getElementById('lcsLength').textContent = value.finalLCS?.length || 0;
+    const sim = value.finalLCS ? ((value.finalLCS.length / Math.max(value.str1.length, value.str2.length)) * 100).toFixed(0) + '%' : '—';
+    document.getElementById('lcsSimilarity').textContent = sim;
+  }
+}
+
+function applyLCSState(state) {
+  const dp = state.dp;
+  if (!dp) return;
+  const lcsCells = new Set((state.lcsCells || []).map(c=>`lcs-${c[0]}-${c[0]+1}`));
+  // Update table cells
+  dp.forEach((row, i) => {
+    row.forEach((val, j) => {
+      const cell = document.getElementById(`lcs-${i}-${j}`);
+      if (!cell) return;
+      cell.textContent = val > 0 ? val : '';
+      cell.className = 'lcs-cell';
+      if (state.activeCell && state.activeCell[0]===i && state.activeCell[1]===j) { cell.className='lcs-cell active'; cell.textContent=val; }
+      else if (val > 0) cell.className = 'lcs-cell filled';
+    });
+  });
+  // LCS path highlight
+  (state.lcsCells || []).forEach(([ri,ci]) => {
+    const cell = document.getElementById(`lcs-${ri}-${ci}`);
+    if (cell) cell.className = 'lcs-cell lcs-path';
+  });
+}
+
+function togglePlay() { isPlaying ? pause() : play(); }
+function play() {
+  if(!lcsGen) return; isPlaying=true;
+  document.getElementById('playBtn').textContent='⏸'; document.getElementById('playBtn').classList.add('playing');
+  setStatus('running','RUNNING'); intervalId=setInterval(stepFwd, speed);
+}
+function pause() { isPlaying=false; clearInterval(intervalId); document.getElementById('playBtn').textContent='▶'; document.getElementById('playBtn').classList.remove('playing'); }
+function resetLCS() { pause(); lcsGen=null; stepCount=0; document.getElementById('stepCounter').textContent='00000'; clearLog(); setStatus('idle','IDLE'); buildInitialTable(patients[parseInt(document.getElementById('lcsPatA').value)].dnaSequence, patients[parseInt(document.getElementById('lcsPatB').value)].dnaSequence); }
+function updateSpeed(v) { speed=parseInt(v); document.getElementById('speedLabel').textContent=v+'ms'; if(isPlaying){pause();play();} }
+function setStatus(t,tx) { const el=document.getElementById('patStatus'); el.className=`status-pill ${t}`; el.innerHTML=`<svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="currentColor"/></svg> ${tx}`; }
+function clearLog() { document.getElementById('stepLog').innerHTML=''; }
+function logStep(msg,type='info') { const log=document.getElementById('stepLog'); const line=document.createElement('div'); line.className=`log-line log-${type}`; line.textContent='→ '+msg; log.appendChild(line); log.scrollTop=log.scrollHeight; }
+
+document.getElementById('searchQuery').addEventListener('input', renderKMPText);
+document.getElementById('searchField').addEventListener('change', renderKMPText);
+document.addEventListener('keydown', e=>{
+  if(e.altKey){const m={'1':'map.html','2':'network.html','3':'supply.html','4':'route.html','5':'patients.html','6':'scheduler.html','0':'index.html'};if(m[e.key]){e.preventDefault();window.location.href=m[e.key];}}
+});
+</script>
+</body>
+</html>

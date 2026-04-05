@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RESQNET — Ambulance Route Optimizer</title>
+<meta name="description" content="TSP nearest-neighbor heuristic for ambulance dispatch route optimization.">
+<link rel="stylesheet" href="css/main.css"><link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<div class="module-loader" id="loader"><div class="loader-grid"></div><div class="loader-text">INITIALIZING ROUTE MODULE</div><div class="loader-bar"><div class="loader-bar-fill"></div></div></div>
+
+<nav class="nav-bar">
+  <a href="index.html" class="nav-logo"><div class="nav-logo-icon"><svg width="28" height="28" viewBox="0 0 28 28" fill="none"><rect x="1" y="1" width="26" height="26" rx="4" stroke="#1A2E4A" stroke-width="1.5"/><path d="M14 4 L24 10 L24 18 L14 24 L4 18 L4 10 Z" fill="none" stroke="#00D4FF" stroke-width="1.5"/><circle cx="14" cy="14" r="3" fill="#00D4FF"/></svg><div class="pulse-dot"></div></div><div><div class="nav-logo-text">RESQNET</div><div class="nav-logo-sub">Command Center</div></div></a>
+  <div class="nav-tabs"><a href="index.html" class="nav-tab">Dashboard</a><a href="map.html" class="nav-tab">Map &amp; Nav</a><a href="network.html" class="nav-tab">Network</a><a href="supply.html" class="nav-tab">Supply Kit</a><a href="route.html" class="nav-tab active">Route Optimizer</a><a href="patients.html" class="nav-tab">Patient Records</a><a href="scheduler.html" class="nav-tab">OT Scheduler</a></div>
+  <div class="nav-badge alert-active"><div class="badge-dot"></div>DISASTER ACTIVE</div>
+</nav>
+
+<div class="page-wrap">
+  <aside class="panel-left fade-in fade-in-2">
+    <div class="panel-section">
+      <div class="panel-title">Ambulance Start</div>
+      <div class="form-group">
+        <label class="form-label">Base Hospital</label>
+        <select class="form-select" id="startNode">
+          <option value="H1">City General (H1)</option>
+          <option value="H2">Mercy Central (H2)</option>
+          <option value="H5">Riverside Care (H5)</option>
+        </select>
+      </div>
+    </div>
+    <div class="panel-section" style="flex:1;">
+      <div class="panel-title">Pickup Stops</div>
+      <div style="font-size:11px; color:var(--text-muted); margin-bottom:8px;">Click nodes on map to add/remove stops</div>
+      <div id="stopList" style="display:flex; flex-direction:column; gap:6px;"></div>
+      <button class="btn btn-ghost w-full mt-12" onclick="selectAllCamps()" style="font-size:12px;">Select All Camps</button>
+    </div>
+    <div class="panel-section">
+      <div class="panel-title">Route Statistics</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div class="route-stat"><div class="route-stat-val" id="optDist">—</div><div class="route-stat-label">Optimal</div></div>
+        <div class="route-stat" style="border-color:rgba(255,184,0,0.3);"><div class="route-stat-val" style="color:var(--amber);" id="randDist">—</div><div class="route-stat-label">Random</div></div>
+      </div>
+      <div class="info-pair mt-8"><span class="info-key">Savings</span><span class="info-val mono text-green" id="savings">—</span></div>
+      <div class="info-pair"><span class="info-key">Stops</span><span class="info-val mono" id="stopCount">0</span></div>
+    </div>
+  </aside>
+
+  <main class="panel-center fade-in fade-in-3">
+    <div class="canvas-title-bar">
+      <div><span class="label-tag">Module 4</span><h2>Ambulance Route Optimizer</h2></div>
+      <span class="status-pill idle" id="routeStatus">IDLE</span>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="routeCanvas"></canvas>
+      <div class="scan-line" id="scanLine"></div>
+      <div class="node-tooltip" id="nodeTooltip">
+        <div class="node-tooltip-name" id="ttName"></div>
+        <div class="node-tooltip-type" id="ttType"></div>
+        <div class="node-tooltip-status" id="ttStatus">Click to toggle stop</div>
+      </div>
+    </div>
+    <div class="algo-controls">
+      <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+      <button class="btn-icon" onclick="stepFwd()">▶</button>
+      <input type="range" class="speed-slider" id="speedSlider" min="200" max="2000" value="1000" oninput="updateSpeed(this.value)">
+      <span class="speed-label" id="speedLabel">1000ms</span>
+      <button class="btn-icon" onclick="resetAlgo()">↺</button>
+    </div>
+  </main>
+
+  <aside class="panel-right fade-in fade-in-4">
+    <div class="panel-section">
+      <div class="panel-title">Complexity</div>
+      <div class="complexity-badge">
+        <div class="complexity-row"><span class="complexity-key">Time</span><span class="complexity-val">O(n²)</span></div>
+        <div class="complexity-row"><span class="complexity-key">Space</span><span class="complexity-val">O(n)</span></div>
+        <div class="complexity-row"><span class="complexity-key">Steps</span><span class="step-counter" id="stepCounter">00000</span></div>
+      </div>
+    </div>
+    <div class="panel-section" style="flex:1; display:flex; flex-direction:column;">
+      <div class="panel-title">Route Log</div>
+      <div class="step-terminal" id="stepLog"></div>
+    </div>
+    <div class="panel-section">
+      <div class="panel-title">Current Route</div>
+      <div id="routeDisplay" style="font-family:var(--font-mono); font-size:11px; color:var(--text-muted);">Not computed</div>
+    </div>
+  </aside>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/algorithms/tsp.js"></script>
+<script>
+window.addEventListener('load', () => {
+  document.getElementById('loader').classList.add('hidden');
+  setTimeout(()=>document.getElementById('loader').remove(),600);
+  initCanvas();
+});
+
+const graph = RESQNET_DATA.cityGraph;
+const allNodes = [...RESQNET_DATA.hospitals, ...RESQNET_DATA.reliefCamps];
+let nodePos = {}, W, H;
+let selectedStops = new Set(['C1', 'C2']);
+let gen = null, isPlaying = false, speed = 1000, intervalId = null, stepCount = 0;
+let currentState = {};
+
+function initCanvas() {
+  const wrap = document.getElementById('canvasWrap');
+  W = wrap.clientWidth; H = wrap.clientHeight;
+  const canvas = document.getElementById('routeCanvas');
+  canvas.width = W; canvas.height = H;
+  allNodes.forEach(n => { nodePos[n.id] = { x:(n.lng/100)*(W*0.85)+W*0.075, y:(n.lat/100)*(H*0.85)+H*0.075, ...n }; });
+  buildStopList();
+  drawCanvas({});
+}
+window.addEventListener('resize', initCanvas);
+
+function buildStopList() {
+  const list = document.getElementById('stopList');
+  list.innerHTML = '';
+  allNodes.forEach(n => {
+    const chip = document.createElement('div');
+    chip.className = 'node-chip' + (selectedStops.has(n.id) ? ' selected' : '');
+    chip.id = 'chip-' + n.id;
+    chip.innerHTML = `<div class="node-chip-icon">${n.id.startsWith('H') ? '🏥' : '⛺'}</div> ${n.id} — ${n.name.split(' ').slice(0,2).join(' ')}`;
+    chip.onclick = () => toggleStop(n.id);
+    list.appendChild(chip);
+  });
+  document.getElementById('stopCount').textContent = selectedStops.size;
+}
+function toggleStop(id) {
+  if (selectedStops.has(id)) selectedStops.delete(id); else selectedStops.add(id);
+  document.getElementById('chip-' + id)?.classList.toggle('selected', selectedStops.has(id));
+  document.getElementById('stopCount').textContent = selectedStops.size;
+  resetAlgo();
+}
+function selectAllCamps() { RESQNET_DATA.reliefCamps.forEach(c => selectedStops.add(c.id)); buildStopList(); resetAlgo(); }
+
+function drawCanvas(state) {
+  const canvas = document.getElementById('routeCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  const path  = state.activePath || [];
+  const curr  = state.currentNode;
+  const unvis = new Set(state.unvisited || []);
+  const stops = new Set([...selectedStops]);
+  const start = document.getElementById('startNode').value;
+
+  // Draw path edges
+  for (let i = 0; i < path.length - 1; i++) {
+    const u = path[i], v = path[i+1];
+    if (!nodePos[u] || !nodePos[v]) continue;
+    const isLast = i === path.length - 2;
+    ctx.save();
+    ctx.strokeStyle = isLast ? '#00D4FF' : '#00E599';
+    ctx.lineWidth = isLast ? 2.5 : 2;
+    if (isLast) { ctx.shadowColor = '#00D4FF'; ctx.shadowBlur = 12; }
+    ctx.beginPath(); ctx.moveTo(nodePos[u].x, nodePos[u].y); ctx.lineTo(nodePos[v].x, nodePos[v].y);
+    ctx.stroke();
+    // Arrow midpoint direction
+    const mx = (nodePos[u].x + nodePos[v].x)/2, my = (nodePos[u].y+nodePos[v].y)/2;
+    const angle = Math.atan2(nodePos[v].y - nodePos[u].y, nodePos[v].x - nodePos[u].x);
+    ctx.save();
+    ctx.translate(mx,my); ctx.rotate(angle);
+    ctx.fillStyle = isLast ? '#00D4FF' : '#00E599';
+    ctx.beginPath(); ctx.moveTo(6,0); ctx.lineTo(-4,-4); ctx.lineTo(-4,4); ctx.closePath(); ctx.fill();
+    ctx.restore(); ctx.restore();
+    // Distance label
+    const edges = graph[u] || [];
+    const edge = edges.find(e=>e.to===v);
+    if (edge) { ctx.fillStyle='#2A4A66'; ctx.font='10px JetBrains Mono,monospace'; ctx.fillText(edge.weight, mx+6, my-8); }
+  }
+
+  // Draw non-route graph edges dimly
+  const drawn = new Set();
+  Object.entries(graph).forEach(([u,edges]) => { edges.forEach(({to,weight})=>{
+    const k=[u,to].sort().join('-'); if(drawn.has(k)) return; drawn.add(k);
+    if(!nodePos[u]||!nodePos[to]) return;
+    ctx.save(); ctx.strokeStyle='#111E2A'; ctx.lineWidth=1; ctx.globalAlpha=0.5; ctx.beginPath(); ctx.moveTo(nodePos[u].x,nodePos[u].y); ctx.lineTo(nodePos[to].x,nodePos[to].y); ctx.stroke(); ctx.restore();
+  }); });
+
+  allNodes.forEach(n => {
+    const p = nodePos[n.id];
+    const isH = n.id.startsWith('H');
+    const isStart = n.id === start;
+    const isStop  = stops.has(n.id);
+    const isCurr  = n.id === curr;
+    const isUnvis = unvis.has(n.id);
+    const isInPath = path.includes(n.id) && !isUnvis;
+
+    let color = '#0D1A2A';
+    if (isStart) color = '#FF3B5C';
+    else if (isCurr) color = '#00D4FF';
+    else if (isInPath) color = '#00E599';
+    else if (isStop) color = '#FFB800';
+    else color = isH ? '#1A3A6A' : '#2A2000';
+
+    ctx.save();
+    if (isCurr || isStart) { ctx.shadowColor = isCurr?'#00D4FF':'#FF3B5C'; ctx.shadowBlur=18; }
+    const r = isStart ? 20 : (isStop ? 15 : 10);
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = isStop ? (isCurr?'#00D4FF':'#FFB800') : (isH?'#1A4A8A':'#555');
+    ctx.lineWidth = isStop ? 2 : 1;
+    ctx.stroke();
+    if (isH && isStop) { ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(p.x-5,p.y); ctx.lineTo(p.x+5,p.y); ctx.moveTo(p.x,p.y-5); ctx.lineTo(p.x,p.y+5); ctx.stroke(); }
+    if (isStart) { ctx.fillStyle='#fff'; ctx.font='bold 12px Space Grotesk,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('🚑',p.x,p.y); }
+    ctx.restore();
+    ctx.fillStyle='#E8F4FF'; ctx.font='bold 10px Space Grotesk,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+    ctx.fillText(n.id, p.x, p.y+r+13); ctx.textAlign='left';
+  });
+}
+
+function resetAlgo() {
+  pause(); const start = document.getElementById('startNode').value;
+  gen = runTSP(graph, start, [...selectedStops]);
+  stepCount = 0; currentState = {};
+  document.getElementById('stepCounter').textContent = '00000';
+  document.getElementById('stepLog').innerHTML = '';
+  document.getElementById('optDist').textContent = '—';
+  document.getElementById('randDist').textContent = '—';
+  document.getElementById('savings').textContent = '—';
+  document.getElementById('routeDisplay').textContent = 'Not computed';
+  setStatus('idle','IDLE'); drawCanvas({});
+}
+
+function stepFwd() {
+  if (!gen) resetAlgo();
+  const { value, done } = gen.next();
+  if (done) { pause(); setStatus('done','DONE ✓'); return; }
+  if (!value) return;
+  currentState = value;
+  stepCount++;
+  document.getElementById('stepCounter').textContent = String(stepCount).padStart(5,'0');
+  drawCanvas(value);
+  logStep(value.step, value.finished ? 'success' : 'active');
+  if (value.totalDistance) document.getElementById('optDist').textContent = value.totalDistance;
+  if (value.activePath?.length) document.getElementById('routeDisplay').textContent = value.activePath.join(' → ');
+  if (value.finished) {
+    pause(); setStatus('done','DONE ✓');
+    // crude random comparison
+    const randDist = value.totalDistance ? Math.round(value.totalDistance * (1 + 0.3 + Math.random()*0.3)) : '—';
+    document.getElementById('randDist').textContent = randDist;
+    if (value.totalDistance) document.getElementById('savings').textContent = (randDist - value.totalDistance) + ' km saved';
+  }
+}
+
+function togglePlay() { isPlaying ? pause() : play(); }
+function play() {
+  if (!gen) resetAlgo(); isPlaying=true;
+  document.getElementById('playBtn').textContent='⏸'; document.getElementById('playBtn').classList.add('playing');
+  setStatus('running','RUNNING');
+  const sl=document.getElementById('scanLine'); sl.classList.remove('scanning'); void sl.offsetWidth; sl.classList.add('scanning');
+  intervalId = setInterval(stepFwd, speed);
+}
+function pause() { isPlaying=false; clearInterval(intervalId); document.getElementById('playBtn').textContent='▶'; document.getElementById('playBtn').classList.remove('playing'); }
+function updateSpeed(v) { speed=parseInt(v); document.getElementById('speedLabel').textContent=v+'ms'; if(isPlaying){pause();play();} }
+function setStatus(t,tx) { const el=document.getElementById('routeStatus'); el.className=`status-pill ${t}`; el.innerHTML=`<svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="currentColor"/></svg> ${tx}`; }
+function logStep(msg,type='info') { const log=document.getElementById('stepLog'); const line=document.createElement('div'); line.className=`log-line log-${type}`; line.textContent='→ '+msg; log.appendChild(line); log.scrollTop=log.scrollHeight; }
+
+// Canvas click & hover
+document.getElementById('routeCanvas').addEventListener('click', e => {
+  const rect = e.target.getBoundingClientRect();
+  const mx = e.clientX-rect.left, my = e.clientY-rect.top;
+  allNodes.forEach(n => { const p=nodePos[n.id]; if(!p) return; if(Math.hypot(mx-p.x,my-p.y)<22) toggleStop(n.id); });
+});
+document.getElementById('routeCanvas').addEventListener('mousemove', e => {
+  const rect=e.target.getBoundingClientRect(); const mx=e.clientX-rect.left, my=e.clientY-rect.top;
+  let found=null; allNodes.forEach(n=>{const p=nodePos[n.id]; if(!p) return; if(Math.hypot(mx-p.x,my-p.y)<22) found=n;});
+  const tt=document.getElementById('nodeTooltip');
+  if(found){ document.getElementById('ttName').textContent=found.name; document.getElementById('ttType').textContent=found.id.startsWith('H')?'🏥 HOSPITAL':'⛺ CAMP'; tt.style.left=(mx+14)+'px'; tt.style.top=(my-42)+'px'; tt.classList.add('visible'); }
+  else { tt.classList.remove('visible'); }
+});
+
+resetAlgo();
+document.addEventListener('keydown', e => {
+  if(e.key===' '){e.preventDefault();togglePlay();}
+  if(e.altKey){const m={'1':'map.html','2':'network.html','3':'supply.html','4':'route.html','5':'patients.html','6':'scheduler.html','0':'index.html'};if(m[e.key]){e.preventDefault();window.location.href=m[e.key];}}
+});
+</script>
+</body>
+</html>

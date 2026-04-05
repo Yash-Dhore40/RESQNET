@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RESQNET — Map & Navigation</title>
+<meta name="description" content="BFS and DFS graph traversal to find nearest hospital in the City of Kalam disaster zone.">
+<link rel="stylesheet" href="css/main.css">
+<link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<div class="module-loader" id="loader">
+  <div class="loader-grid"></div>
+  <div class="loader-text">INITIALIZING MAP MODULE</div>
+  <div class="loader-bar"><div class="loader-bar-fill"></div></div>
+</div>
+
+<nav class="nav-bar">
+  <a href="index.html" class="nav-logo">
+    <div class="nav-logo-icon">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none"><rect x="1" y="1" width="26" height="26" rx="4" stroke="#1A2E4A" stroke-width="1.5"/><path d="M14 4 L24 10 L24 18 L14 24 L4 18 L4 10 Z" fill="none" stroke="#00D4FF" stroke-width="1.5"/><circle cx="14" cy="14" r="3" fill="#00D4FF"/></svg>
+      <div class="pulse-dot"></div>
+    </div>
+    <div><div class="nav-logo-text">RESQNET</div><div class="nav-logo-sub">Command Center</div></div>
+  </a>
+  <div class="nav-tabs">
+    <a href="index.html"     class="nav-tab">Dashboard</a>
+    <a href="map.html"       class="nav-tab active">Map &amp; Nav</a>
+    <a href="network.html"   class="nav-tab">Network</a>
+    <a href="supply.html"    class="nav-tab">Supply Kit</a>
+    <a href="route.html"     class="nav-tab">Route Optimizer</a>
+    <a href="patients.html"  class="nav-tab">Patient Records</a>
+    <a href="scheduler.html" class="nav-tab">OT Scheduler</a>
+  </div>
+  <div class="nav-badge alert-active"><div class="badge-dot"></div>DISASTER ACTIVE</div>
+</nav>
+
+<div class="page-wrap">
+  <!-- LEFT: Controls -->
+  <aside class="panel-left fade-in fade-in-2">
+    <div class="panel-section">
+      <div class="panel-title">Algorithm</div>
+      <div class="algo-toggle">
+        <button class="algo-toggle-btn active" id="btnBFS" onclick="selectAlgo('BFS')">BFS</button>
+        <button class="algo-toggle-btn" id="btnDFS" onclick="selectAlgo('DFS')">DFS</button>
+      </div>
+      <div style="margin-top:10px; font-size:11px; color:var(--text-muted); font-family:var(--font-mono);">
+        <span id="algoDesc">BFS — finds nearest hospital by minimum hops (unweighted)</span>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Source Node</div>
+      <div class="form-group">
+        <label class="form-label">Start from</label>
+        <select class="form-select" id="startNode">
+          <option value="C1">Camp Alpha (C1)</option>
+          <option value="C2">Camp Beta (C2)</option>
+          <option value="C3">Camp Gamma (C3)</option>
+          <option value="C4">Camp Delta (C4)</option>
+          <option value="H1">City General (H1)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Target Type</label>
+        <select class="form-select" id="targetType">
+          <option value="hospital">Any Hospital</option>
+          <option value="camp">Any Relief Camp</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Node Legend</div>
+      <div class="legend" style="flex-direction:column; gap:10px;">
+        <div class="legend-item"><div class="legend-dot" style="background:#fff; box-shadow:0 0 8px #adf; width:12px; height:12px;"></div>Hospital — BFS Target</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--amber); box-shadow:0 0 6px var(--amber); transform:rotate(45deg); border-radius:2px; width:10px; height:10px;"></div>Relief Camp</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--red); box-shadow:0 0 8px var(--red); width:14px; height:14px; border-radius:3px;"></div>Origin / Disaster Zone</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--cyan); box-shadow:0 0 8px var(--cyan); width:10px; height:10px;"></div>Active Frontier</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--green); width:10px; height:10px;"></div>Visited</div>
+      </div>
+    </div>
+
+    <div class="panel-section" style="flex:1;">
+      <div class="panel-title">Result</div>
+      <div id="resultBox" style="background:var(--bg-base); border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px;">
+        <div style="font-size:11px; color:var(--text-muted);">Run algorithm to see results</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER: Canvas -->
+  <main class="panel-center fade-in fade-in-3">
+    <div class="canvas-title-bar">
+      <div>
+        <span class="label-tag">Module 1</span>
+        <h2>City Map &amp; Navigation</h2>
+      </div>
+      <div class="d-flex gap-8">
+        <span class="status-pill idle" id="mapStatus">IDLE</span>
+      </div>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="mapCanvas"></canvas>
+      <div class="scan-line" id="scanLine"></div>
+      <div class="node-tooltip" id="nodeTooltip">
+        <div class="node-tooltip-name" id="ttName"></div>
+        <div class="node-tooltip-type" id="ttType"></div>
+        <div class="node-tooltip-status" id="ttStatus"></div>
+      </div>
+    </div>
+
+    <!-- Controls bar -->
+    <div class="algo-controls">
+      <button class="play-btn" id="playBtn" onclick="togglePlay()">▶</button>
+      <button class="btn-icon" onclick="stepBackward()" title="Step Back">◀</button>
+      <button class="btn-icon" onclick="stepForward()"  title="Step Forward">▶</button>
+      <input type="range" class="speed-slider" id="speedSlider" min="100" max="2000" value="700" oninput="updateSpeed(this.value)">
+      <span class="speed-label" id="speedLabel">700ms</span>
+      <button class="btn-icon" onclick="resetAlgo()" title="Reset">↺</button>
+    </div>
+  </main>
+
+  <!-- RIGHT: Algorithm Panel -->
+  <aside class="panel-right fade-in fade-in-4">
+    <div class="panel-section">
+      <div class="panel-title">Complexity</div>
+      <div class="complexity-badge">
+        <div class="complexity-row">
+          <span class="complexity-key">Time</span>
+          <span class="complexity-val" id="timeComp">O(V + E)</span>
+        </div>
+        <div class="complexity-row">
+          <span class="complexity-key">Space</span>
+          <span class="complexity-val" id="spaceComp">O(V)</span>
+        </div>
+        <div class="complexity-row">
+          <span class="complexity-key">Steps</span>
+          <span class="step-counter" id="stepCounter">00000</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-section" style="flex:1; display:flex; flex-direction:column;">
+      <div class="panel-title">Step Log</div>
+      <div class="step-terminal" id="stepLog"></div>
+    </div>
+
+    <div class="panel-section">
+      <div class="panel-title">Graph Info</div>
+      <div class="info-pair"><span class="info-key">Vertices (V)</span><span class="info-val mono" id="vCount">9</span></div>
+      <div class="info-pair"><span class="info-key">Edges (E)</span><span class="info-val mono" id="eCount">—</span></div>
+      <div class="info-pair"><span class="info-key">Current Queue</span><span class="info-val mono" id="queueDisplay">—</span></div>
+    </div>
+  </aside>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/algorithms/bfs.js"></script>
+<script src="js/algorithms/dfs.js"></script>
+
+<script>
+// ── Loader ──
+window.addEventListener('load', () => {
+  document.getElementById('loader').classList.add('hidden');
+  setTimeout(() => document.getElementById('loader').remove(), 600);
+  initCanvas();
+});
+
+// ── Canvas setup ──
+const canvas = document.getElementById('mapCanvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+const graph  = RESQNET_DATA.cityGraph;
+const allNodes = [...RESQNET_DATA.hospitals, ...RESQNET_DATA.reliefCamps];
+
+// Positions mapped to canvas (percentage → pixel)
+let nodePositions = {};
+function computeNodePos() {
+  allNodes.forEach(n => {
+    nodePositions[n.id] = {
+      x: (n.lng / 100) * (W * 0.85) + W * 0.075,
+      y: (n.lat / 100) * (H * 0.85) + H * 0.075,
+      ...n
+    };
+  });
+}
+
+function initCanvas() {
+  const wrap = document.getElementById('canvasWrap');
+  W = wrap.clientWidth; H = wrap.clientHeight;
+  canvas.width = W; canvas.height = H;
+  computeNodePos();
+  countEdges();
+  drawGraph({});
+}
+window.addEventListener('resize', initCanvas);
+
+function countEdges() {
+  let e = 0;
+  const seen = new Set();
+  Object.entries(graph).forEach(([u, edges]) => {
+    edges.forEach(({ to }) => {
+      const k = [u, to].sort().join('-');
+      if (!seen.has(k)) { seen.add(k); e++; }
+    });
+  });
+  document.getElementById('eCount').textContent = e;
+}
+
+// ── State ──
+let algoState  = { visitedNodes: [], activeNodes: [], activeEdges: [], path: [], found: false };
+let currentAlgo = 'BFS';
+let generator = null;
+let isPlaying = false;
+let stepCount = 0;
+let intervalId = null;
+let speed = 700;
+let history = [];
+
+// ── Draw ──
+function drawGraph(state) {
+  ctx.clearRect(0, 0, W, H);
+  const visited  = new Set(state.visitedNodes  || []);
+  const active   = new Set(state.activeNodes   || []);
+  const actEdges = new Set(state.activeEdges   || []);
+  const path     = new Set(state.path         || []);
+
+  // Draw edges first
+  const drawn = new Set();
+  Object.entries(graph).forEach(([u, edges]) => {
+    edges.forEach(({ to, weight }) => {
+      const k = [u, to].sort().join('-');
+      if (drawn.has(k)) return;
+      drawn.add(k);
+      const np = nodePositions;
+      if (!np[u] || !np[to]) return;
+      const isActive  = actEdges.has(`${u}-${to}`) || actEdges.has(`${to}-${u}`);
+      const isPath    = path.has(u) && path.has(to);
+
+      ctx.save();
+      if (isActive) {
+        ctx.strokeStyle = '#00D4FF';
+        ctx.lineWidth   = 2.5;
+        ctx.shadowColor = '#00D4FF';
+        ctx.shadowBlur  = 14;
+        ctx.setLineDash([8, 5]);
+      } else if (isPath) {
+        ctx.strokeStyle = '#00E599';
+        ctx.lineWidth   = 3;
+        ctx.shadowColor = '#00E599';
+        ctx.shadowBlur  = 10;
+        ctx.setLineDash([]);
+      } else {
+        ctx.strokeStyle = '#1A2E4A';
+        ctx.lineWidth   = 1.5;
+        ctx.shadowBlur  = 0;
+        ctx.setLineDash([]);
+      }
+      ctx.beginPath();
+      ctx.moveTo(np[u].x, np[u].y);
+      ctx.lineTo(np[to].x, np[to].y);
+      ctx.stroke();
+      ctx.restore();
+
+      // Weight label
+      const mx = (np[u].x + np[to].x) / 2;
+      const my = (np[u].y + np[to].y) / 2;
+      ctx.fillStyle = '#2A4A66';
+      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.fillText(weight, mx, my - 5);
+    });
+  });
+
+  // Draw nodes
+  allNodes.forEach(n => {
+    const p    = nodePositions[n.id];
+    const isH  = n.id.startsWith('H');
+    const isAct = active.has(n.id);
+    const isVis = visited.has(n.id);
+    const isPath2 = path.has(n.id);
+    const isSrc  = n.id === currentStart;
+
+    ctx.save();
+    let color = isH ? '#1A4A8A' : '#6B4500';
+    if (isSrc)    color = '#FF3B5C';
+    else if (isPath2) color = '#00E599';
+    else if (isAct)   color = '#00D4FF';
+    else if (isVis)   color = '#006644';
+
+    if (isAct || isSrc || isPath2) {
+      ctx.shadowColor = isPath2 ? '#00E599' : (isSrc ? '#FF3B5C' : '#00D4FF');
+      ctx.shadowBlur  = 18;
+    }
+
+    const r = isH ? 18 : 15;
+    if (isH) {
+      // Hospital: circle with +
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      // White ring
+      ctx.strokeStyle = isAct ? '#00D4FF' : (isVis ? '#00E599' : '#AACCFF');
+      ctx.lineWidth    = 2;
+      ctx.stroke();
+      // + cross
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 6, p.y); ctx.lineTo(p.x + 6, p.y);
+      ctx.moveTo(p.x, p.y - 6); ctx.lineTo(p.x, p.y + 6);
+      ctx.stroke();
+    } else {
+      // Camp: diamond
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - r);
+      ctx.lineTo(p.x + r, p.y);
+      ctx.lineTo(p.x, p.y + r);
+      ctx.lineTo(p.x - r, p.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = isAct ? '#00D4FF' : '#FFB800';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+
+    // Node label
+    ctx.fillStyle = '#E8F4FF';
+    ctx.font = 'bold 11px Space Grotesk, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(n.id, p.x, p.y + r + 14);
+    ctx.font = '10px Space Grotesk, sans-serif';
+    ctx.fillStyle = '#5A7A99';
+    const shortName = n.name.split(' ').slice(0, 2).join(' ');
+    ctx.fillText(shortName, p.x, p.y + r + 26);
+    ctx.textAlign = 'left';
+  });
+}
+
+// ── Algorithm engine ──
+let currentStart = 'C1';
+function getTargetIds() {
+  const type = document.getElementById('targetType').value;
+  return type === 'hospital' ? RESQNET_DATA.hospitals.map(h => h.id) : RESQNET_DATA.reliefCamps.map(c => c.id);
+}
+function selectAlgo(algo) {
+  currentAlgo = algo;
+  document.getElementById('btnBFS').classList.toggle('active', algo === 'BFS');
+  document.getElementById('btnDFS').classList.toggle('active', algo === 'DFS');
+  document.getElementById('timeComp').textContent  = 'O(V + E)';
+  document.getElementById('spaceComp').textContent = (algo === 'BFS') ? 'O(V)' : 'O(V)';
+  document.getElementById('algoDesc').textContent  = algo === 'BFS'
+    ? 'BFS — finds nearest hospital by minimum hops (unweighted)'
+    : 'DFS — explores all reachable nodes depth-first';
+  resetAlgo();
+}
+
+function resetAlgo() {
+  pause();
+  currentStart = document.getElementById('startNode').value;
+  const targets = getTargetIds();
+  generator = currentAlgo === 'BFS' ? runBFS(graph, currentStart, targets) : runDFS(graph, currentStart, targets);
+  history = [];
+  algoState = { visitedNodes: [], activeNodes: [], activeEdges: [] };
+  stepCount = 0;
+  updateStepCounter();
+  clearLog();
+  drawGraph(algoState);
+  setStatus('idle', 'IDLE');
+  document.getElementById('resultBox').innerHTML = '<div style="font-size:11px; color:var(--text-muted);">Run algorithm to see results</div>';
+  document.getElementById('queueDisplay').textContent = '—';
+}
+
+function stepForward() {
+  if (!generator) resetAlgo();
+  const { value, done } = generator.next();
+  if (done) { pause(); setStatus('done', 'DONE'); return; }
+  if (value) {
+    history.push(value);
+    algoState = value;
+    stepCount++;
+    updateStepCounter();
+    drawGraph(algoState);
+    logStep(algoState);
+    if (algoState.queue)  document.getElementById('queueDisplay').textContent = '[' + algoState.queue.slice(0, 5).join(', ') + (algoState.queue.length > 5 ? '…' : '') + ']';
+    if (algoState.stack)  document.getElementById('queueDisplay').textContent = '[' + algoState.stack.slice(-5).join(', ') + ']';
+    if (algoState.found) {
+      pause();
+      setStatus('done', 'FOUND ✓');
+      showResult(algoState);
+    }
+  }
+}
+
+function stepBackward() {
+  pause();
+  if (history.length <= 1) { resetAlgo(); return; }
+  history.pop();
+  algoState = history[history.length - 1] || { visitedNodes:[], activeNodes:[], activeEdges:[] };
+  stepCount = Math.max(0, stepCount - 1);
+  updateStepCounter();
+  drawGraph(algoState);
+  // Rebuild generator to correct position
+  currentStart = document.getElementById('startNode').value;
+  const targets = getTargetIds();
+  generator = currentAlgo === 'BFS' ? runBFS(graph, currentStart, targets) : runDFS(graph, currentStart, targets);
+  for (let i = 0; i < history.length; i++) generator.next();
+}
+
+function togglePlay() {
+  isPlaying ? pause() : play();
+}
+function play() {
+  if (!generator) resetAlgo();
+  isPlaying = true;
+  document.getElementById('playBtn').textContent = '⏸';
+  document.getElementById('playBtn').classList.add('playing');
+  setStatus('running', 'RUNNING');
+  // Scan line
+  triggerScanLine();
+  intervalId = setInterval(stepForward, speed);
+}
+function pause() {
+  isPlaying = false;
+  clearInterval(intervalId);
+  document.getElementById('playBtn').textContent = '▶';
+  document.getElementById('playBtn').classList.remove('playing');
+  if (algoState.found) setStatus('done', 'FOUND ✓');
+  else if (stepCount > 0) setStatus('idle', 'PAUSED');
+}
+function triggerScanLine() {
+  const sl = document.getElementById('scanLine');
+  sl.classList.remove('scanning');
+  void sl.offsetWidth;
+  sl.classList.add('scanning');
+}
+
+function updateSpeed(v) {
+  speed = parseInt(v);
+  document.getElementById('speedLabel').textContent = v + 'ms';
+  if (isPlaying) { pause(); play(); }
+}
+function updateStepCounter() {
+  document.getElementById('stepCounter').textContent = String(stepCount).padStart(5, '0');
+}
+function setStatus(type, text) {
+  const el = document.getElementById('mapStatus');
+  el.className = `status-pill ${type}`;
+  el.innerHTML = `<svg width="8" height="8" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" fill="currentColor"/></svg> ${text}`;
+}
+
+function clearLog() { document.getElementById('stepLog').innerHTML = ''; }
+function logStep(state) {
+  const log = document.getElementById('stepLog');
+  const line = document.createElement('div');
+  let cls = 'log-info', txt = state.step;
+  if (state.found) cls = 'log-success';
+  else if (state.activeNodes && state.activeNodes.length) cls = 'log-active';
+  line.className = `log-line ${cls}`;
+  line.textContent = (state.found ? '✓ ' : '→ ') + txt;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+function showResult(state) {
+  const box = document.getElementById('resultBox');
+  if (state.found && state.path) {
+    box.innerHTML = `
+      <div class="label-tag">Path Found</div>
+      <div style="font-family:var(--font-mono); font-size:13px; color:var(--green); margin:6px 0;">${state.path.join(' → ')}</div>
+      <div class="info-pair" style="margin-top:8px;"><span class="info-key">Hops</span><span class="info-val text-green">${state.path.length - 1}</span></div>
+      <div class="info-pair"><span class="info-key">Algorithm</span><span class="info-val">${currentAlgo}</span></div>
+    `;
+  } else {
+    box.innerHTML = `<div style="color:var(--red);font-size:12px;">No target reachable from ${currentStart}</div>`;
+  }
+}
+
+// ── Canvas hover tooltip ──
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  let hovered = null;
+  allNodes.forEach(n => {
+    const p = nodePositions[n.id];
+    if (!p) return;
+    const dx = mx - p.x, dy = my - p.y;
+    if (Math.sqrt(dx*dx + dy*dy) < 20) hovered = n;
+  });
+  const tt = document.getElementById('nodeTooltip');
+  if (hovered) {
+    document.getElementById('ttName').textContent   = hovered.name;
+    document.getElementById('ttType').textContent   = hovered.id.startsWith('H') ? '🏥 HOSPITAL' : '⛺ CAMP';
+    document.getElementById('ttStatus').textContent = algoState.visitedNodes && algoState.visitedNodes.includes(hovered.id) ? 'VISITED' : 'UNVISITED';
+    tt.style.left = (mx + 14) + 'px'; tt.style.top = (my - 42) + 'px';
+    tt.classList.add('visible');
+  } else {
+    tt.classList.remove('visible');
+  }
+});
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  allNodes.forEach(n => {
+    const p = nodePositions[n.id];
+    if (!p) return;
+    const dx = mx - p.x, dy = my - p.y;
+    if (Math.sqrt(dx*dx + dy*dy) < 22) {
+      document.getElementById('startNode').value = n.id;
+      resetAlgo();
+    }
+  });
+});
+
+// Init
+resetAlgo();
+document.addEventListener('keydown', e => {
+  if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+  if (e.altKey) {
+    const map = { '1':'map.html','2':'network.html','3':'supply.html','4':'route.html','5':'patients.html','6':'scheduler.html','0':'index.html' };
+    if (map[e.key]) { e.preventDefault(); window.location.href = map[e.key]; }
+  }
+});
+</script>
+</body>
+</html>
